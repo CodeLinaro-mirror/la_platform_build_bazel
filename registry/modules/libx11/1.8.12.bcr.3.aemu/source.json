@@ -1,0 +1,10 @@
+{
+    "integrity": "sha256-6pe+rR6HIdkAIFWXDorWTvee6dzuhZWj2uLPXCGSpH8=",
+    "strip_prefix": "libx11-libX11-1.8.12",
+    "url": "https://github.com/wep21/libx11/archive/refs/tags/libX11-1.8.12.tar.gz",
+    "overlay": {
+        "BUILD.bazel": "sha256-6Us99Z/7UeKi6NSmmpuGmLl4dtds5Sg6qhcnBKd1G3s=",
+        "MODULE.bazel": "sha256-ewju6PdYOwEC+Xf0xdVrfLm29pJxil3Oy8L2GuJ2CAc=",
+        "src/config.h.in": "sha256-F2sx/5H+gzg1Y1TeMb6eJTiG96GOSiUmKPe7MDe9Fcs="
+    }
+}

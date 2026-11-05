@@ -1,0 +1,50 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
+
+exports_files(
+    ["empty.zip"],
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "gen-cc-snippet",
+    srcs = ["gen_cc_snippet.py"],
+    main = "gen_cc_snippet.py",
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "create_hermetic_packages",
+    srcs = ["create_hermetic_packages.py"],
+    main = "create_hermetic_packages.py",
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "cred_helper",
+    srcs = ["cred_helper.py"],
+    main = "cred_helper.py",
+    visibility = ["//visibility:public"],
+)
+
+py_test(
+    name = "cred_helper_test",
+    srcs = ["cred_helper_test.py"],
+    deps = [
+        ":cred_helper",
+    ],
+)
+
+py_binary(
+    name = "update_sysimage",
+    srcs = ["update_sysimage.py"],
+    main = "update_sysimage.py",
+    visibility = ["//visibility:public"],
+)
+
+py_test(
+    name = "update_sysimage_test",
+    srcs = ["update_sysimage_test.py"],
+    deps = [
+        ":update_sysimage",
+    ],
+)

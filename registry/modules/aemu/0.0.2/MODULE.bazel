@@ -1,0 +1,89 @@
+module(
+    name = "aemu",
+    version = "0.0.2",
+)
+
+bazel_dep(name = "goldfish_build", version = "0.0.3")
+bazel_dep(name = "abseil-cpp", version = "20260526.0")
+bazel_dep(name = "google_benchmark", version = "1.9.5")
+bazel_dep(name = "googletest", version = "1.15.2")
+bazel_dep(name = "platforms", version = "0.0.11")
+bazel_dep(name = "rules_cc", version = "0.0.14")
+bazel_dep(name = "rules_license", version = "1.0.0")
+bazel_dep(name = "rules_python", version = "1.6.3")
+bazel_dep(name = "rules_shell", version = "0.6.1")
+bazel_dep(name = "glib", version = "2.82.2.bcr.5.aemu")
+bazel_dep(name = "lz4", version = "1.9.4")
+bazel_dep(name = "grpc-java", version = "1.82.0")
+bazel_dep(name = "grpc", version = "1.81.1.aemu")
+bazel_dep(name = "rules_proto", version = "7.1.0")
+bazel_dep(name = "rules_java", version = "9.3.0")
+bazel_dep(name = "googleapis", version = "0.0.0-20260825-d10ac924")
+bazel_dep(name = "protobuf", version = "33.4")
+bazel_dep(name = "pkg-config", version = "0.29.2")
+bazel_dep(name = "ninja", version = "1.12.1.bcr.1")
+bazel_dep(name = "rules_nodejs", version = "6.3.3.aemu")
+bazel_dep(name = "aspect_bazel_lib", version = "2.19.2")
+bazel_dep(name = "aspect_rules_js", version = "3.4.1")
+bazel_dep(name = "aspect_rules_ts", version = "3.10.1")
+bazel_dep(name = "rules_kotlin", version = "2.3.20")
+bazel_dep(name = "webrtc_sdk_android", version = "150.7871.01")
+
+local_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:local.bzl", "local_repository")
+
+local_repository(
+    name = "prebuilt_android_sdk",
+    path = "prebuilts/android/android-sdk",
+)
+
+rules_ts_ext = use_extension("@aspect_rules_ts//ts:extensions.bzl", "typescript")
+rules_ts_ext.deps()
+use_repo(rules_ts_ext, "npm_typescript")
+
+npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm")
+npm.npm_translate_lock(
+    name = "aemu_web_npm",
+    pnpm_lock = "//api/web:pnpm-lock.yaml",
+    verify_node_modules_ignored = "//:.bazelignore",
+)
+use_repo(npm, "aemu_web_npm")
+
+node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
+node.toolchain(
+    node_urls = [
+        "https://storage.googleapis.com/emu-next-bazel/registry/nodejs/v{version}/{filename}",
+        "https://nodejs.org/dist/v{version}/{filename}",
+    ],
+    node_version = "20.18.0",
+)
+use_repo(node, "nodejs_toolchains")
+
+register_toolchains("@nodejs_toolchains//:all")
+
+new_local_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")
+
+new_local_repository(
+    name = "meson",
+    build_file = "//:meson.BUILD",
+    path = "third_party/meson",
+)
+
+custom_toolchains = use_extension("@goldfish_build//extensions:toolchain.bzl", "toolchain")
+use_repo(custom_toolchains, "clang_linux_x64", "clang_mac_all", "clang_win_x64", "gcc_lib")
+
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    is_default = True,
+    python_version = "3.10",
+)
+
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+pip.parse(
+    envsubst = ["PIP_INDEX_URL"],
+    experimental_index_url = "${PIP_INDEX_URL:-https://pypi.org/simple}",
+    hub_name = "pypi_aemu",
+    python_version = "3.10",
+    requirements_lock = "//tools/libs_python:requirements_lock.txt",
+    requirements_windows = "//tools/libs_python:requirements_windows.txt",
+)
+use_repo(pip, "pypi_aemu")

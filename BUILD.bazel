@@ -1,0 +1,26 @@
+load("@rules_license//rules:license.bzl", "license")
+
+package(
+    default_applicable_licenses = [":license"],
+)
+
+license(
+    name = "license",
+    package_name = "goldfish_build",
+    copyright_notice = "Copyright 2024 - The Android Open Source Project",
+    license_kinds = ["@rules_license//licenses/spdx:Apache-2.0"],
+    license_text = "LICENSE",  # Using OWNERS as a placeholder text file since no LICENSE exists here
+    visibility = ["//visibility:public"],
+)
+
+exports_files([
+    "LICENSE",
+    "registry/modules/goldfish/0.0.1/MODULE.bazel",
+])
+
+test_suite(
+    name = "sanity_checks",
+    tests = [
+        "//toolchains:tool_versions_test",
+    ],
+)

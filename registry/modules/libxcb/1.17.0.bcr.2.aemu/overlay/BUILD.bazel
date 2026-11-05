@@ -1,0 +1,199 @@
+load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_python//python:py_binary.bzl", "py_binary")
+
+EXTENSIONS = [
+    "bigreq",
+    "composite",
+    "damage",
+    "dbe",
+    "dpms",
+    "dri2",
+    "dri3",
+    "ge",
+    "glx",
+    "present",
+    "randr",
+    "record",
+    "render",
+    "res",
+    "screensaver",
+    "shape",
+    "shm",
+    "sync",
+    "xc_misc",
+    "xevie",
+    "xf86dri",
+    "xfixes",
+    "xinerama",
+    "xinput",
+    "xkb",
+    "xprint",
+    "xproto",
+    "xselinux",
+    "xtest",
+    "xv",
+    "xvmc",
+]
+
+py_binary(
+    name = "c_client",
+    srcs = ["src/c_client.py"],
+    data = [
+        "@xcb-proto//:xml",
+    ],
+    deps = [
+        "@xcb-proto//:py_xcbgen",
+    ],
+)
+
+[genrule(
+    name = "c_client_{}".format(extension),
+    srcs = [
+        "@xcb-proto//:src/{}.xml".format(extension),
+        "@xcb-proto//:xml",
+    ],
+    outs = [
+        "{}.c".format(extension),
+        "{}.h".format(extension),
+    ],
+    cmd = ('$(execpath c_client) -c "libxcb 1.17" ' +
+           '-l "X Version 11" ' +
+           '-s "3" ' +
+           "-p $$(dirname $(execpath @xcb-proto//:xcbgen/state.py)) " +
+           "$(execpath @xcb-proto//:src/{extension}.xml) && " +
+           "mv {extension}.c $(execpath {extension}.c) && " +
+           "mv {extension}.h $(execpath {extension}.h)").format(
+        extension = extension,
+    ),
+    tools = [
+        "c_client",
+        "@xcb-proto//:py_xcbgen",
+        "@xcb-proto//:xcbgen/state.py",
+    ],
+) for extension in EXTENSIONS]
+
+[genrule(
+    name = "headermove_{}".format(x),
+    srcs = ["src/{}".format(x)],
+    outs = ["xcb/{}".format(x)],
+    cmd = "cp $< $@",
+) for x in [
+    "xcb.h",
+    "xcbext.h",
+]]
+
+UPSTREAM_VERSION = module_version().split(".bcr.", 1)[0]
+
+UPSTREAM_VERSION_MAJOR = UPSTREAM_VERSION.split(".")[0]
+
+UPSTREAM_VERSION_MINOR = UPSTREAM_VERSION.split(".")[1]
+
+UPSTREAM_VERSION_PATCH = UPSTREAM_VERSION.split(".")[2]
+
+expand_template(
+    name = "config_h",
+    out = "src/config.h",
+    substitutions = {
+        "{LIBXCB_VERSION}": UPSTREAM_VERSION,
+        "{LIBXCB_VERSION_MAJOR}": UPSTREAM_VERSION_MAJOR,
+        "{LIBXCB_VERSION_MINOR}": UPSTREAM_VERSION_MINOR,
+        "{LIBXCB_VERSION_PATCH}": UPSTREAM_VERSION_PATCH,
+    } | select({
+        "@platforms//os:macos": {},
+        "@platforms//os:windows": {
+            "#define HAVE_UNISTD_H 1": "/* #undef HAVE_UNISTD_H */",
+        },
+        "//conditions:default": {
+            "#define HAVE_SOCKADDR_SUN_LEN 1": "/* #undef HAVE_SOCKADDR_SUN_LEN */",
+        },
+    }),
+    template = "src/config.h.in",
+)
+
+cc_library(
+    name = "xcb_headers",
+    hdrs = ["{}.h".format(x) for x in EXTENSIONS],
+    include_prefix = "xcb",
+    visibility = ["//visibility:public"],
+)
+
+# Private static library used only to build libxcb-aemu.so.
+# Visibility is intentionally private to prevent external targets from ever
+# statically linking a private copy of libxcb: xcb_connection_t has
+# version-dependent struct layouts and libxcb maintains process-wide static
+# extension state, so all consumers must link libxcb dynamically.
+cc_library(
+    name = "xcb_static",
+    srcs = (
+        ["{}.c".format(x) for x in EXTENSIONS] +
+        ["{}.h".format(x) for x in EXTENSIONS] +
+        ["src/" + x for x in [
+            "xcb.h",
+            "xcb_auth.c",
+            "xcb_conn.c",
+            "xcb_ext.c",
+            "xcb_in.c",
+            "xcb_list.c",
+            "xcb_out.c",
+            "xcb_xid.c",
+            "xcb_util.c",
+            "xcbext.h",
+            "xcbint.h",
+        ]]
+    ) + ["//:config_h"],
+    copts = [
+        "-DHAVE_CONFIG_H",
+    ],
+    includes = ["src"],
+    visibility = ["//visibility:private"],
+    deps = [
+        ":xcb_headers",
+        "@libxau",
+    ],
+    alwayslink = True,
+)
+
+cc_binary(
+    name = "libxcb-aemu.so",
+    linkopts = ["-Wl,-soname=libxcb-aemu.so"],
+    linkshared = True,
+    visibility = ["//visibility:public"],
+    deps = [
+        ":xcb_static",
+        "@libxau",
+    ],
+)
+
+cc_library(
+    name = "xcb_lib",
+    srcs = [":libxcb-aemu.so"],
+    hdrs = [
+        "src/xcb.h",
+        "src/xcbext.h",
+    ],
+    include_prefix = "xcb",
+    includes = ["src"],
+    linkopts = [
+        "-Wl,-rpath,$$ORIGIN",
+        "-Wl,-rpath,$$ORIGIN/lib64/vulkan",
+    ],
+    strip_include_prefix = "src",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":xcb_headers",
+    ],
+)
+
+alias(
+    name = "libxcb_shared",
+    actual = ":libxcb-aemu.so",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "libxcb",
+    actual = ":xcb_lib",
+    visibility = ["//visibility:public"],
+)

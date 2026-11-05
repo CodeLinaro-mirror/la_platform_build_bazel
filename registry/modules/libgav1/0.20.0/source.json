@@ -1,0 +1,9 @@
+{
+    "url": "https://github.com/librepo/libgav1/archive/refs/tags/v0.20.0.tar.gz",
+    "integrity": "sha256-FnO+zxNI69coazAELqSYMFid4nCDFGKNVciF+PQTMLU=",
+    "strip_prefix": "libgav1-0.20.0",
+    "overlay": {
+        "BUILD.bazel": "sha256-fz7mfbIsCVn7vTJXqqkaP9hjp/7FVsnNZ7O/N+6kwXk=",
+        "MODULE.bazel": "sha256-Ir+qatscAAPspltrgqucN5tHnIrbE2Lf3hdSZgR56a4="
+    }
+}

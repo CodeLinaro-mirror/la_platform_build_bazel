@@ -1,0 +1,88 @@
+From a25c069c006ded1f64cf18b65c9b90216dc21ec4 Mon Sep 17 00:00:00 2001
+From: Kenneth Magic <kmagic@google.com>
+Date: Thu, 12 Feb 2026 18:22:04 +0000
+Subject: [PATCH] support multiple os paths
+
+---
+ rules/android_sdk_repository/rule.bzl | 23 ++++++++++++++++-------
+ 1 file changed, 16 insertions(+), 7 deletions(-)
+
+diff --git a/rules/android_sdk_repository/rule.bzl b/rules/android_sdk_repository/rule.bzl
+index cc06816..e6489a7 100644
+--- a/rules/android_sdk_repository/rule.bzl
++++ b/rules/android_sdk_repository/rule.bzl
+@@ -92,7 +92,14 @@ def _find_system_images(repo_ctx, android_sdk_path):
+ 
+ def _android_sdk_repository_impl(repo_ctx):
+     # Determine the SDK path to use, either from the attribute or the environment.
+-    android_sdk_path = repo_ctx.attr.path
++    android_sdk_path = None
++    if "linux" in repo_ctx.os.name:
++      android_sdk_path = repo_ctx.attr.paths.get("linux")
++    elif "mac" in repo_ctx.os.name:
++      android_sdk_path = repo_ctx.attr.paths.get("macos")
++    elif "windows" in repo_ctx.os.name:
++      android_sdk_path = repo_ctx.attr.paths.get("windows")
++
+     if not android_sdk_path:
+         android_sdk_path = repo_ctx.getenv("ANDROID_HOME")
+     if not android_sdk_path:
+@@ -169,7 +176,7 @@ _android_sdk_repository = repository_rule(
+     attrs = {
+         "api_level": attr.int(default = 0),
+         "build_tools_version": attr.string(),
+-        "path": attr.string(),
++        "paths": attr.string_dict(),
+     },
+     environ = ["ANDROID_HOME"],
+     local = True,
+@@ -177,7 +184,7 @@ _android_sdk_repository = repository_rule(
+ 
+ def android_sdk_repository(
+         name,
+-        path = "",
++        paths = "",
+         api_level = 0,
+         build_tools_version = ""):
+     """Create a repository with Android SDK toolchains.
+@@ -189,12 +196,12 @@ def android_sdk_repository(
+       name: The repository name.
+       api_level: The SDK API level to use.
+       build_tools_version: The build_tools in the SDK to use.
+-      path: The path to the Android SDK.
++      paths: The paths dict keyed by OS to the Android SDK.
+     """
+ 
+     _android_sdk_repository(
+         name = name,
+-        path = path,
++        paths = paths,
+         api_level = api_level,
+         build_tools_version = build_tools_version,
+     )
+@@ -216,18 +223,20 @@ def _android_sdk_repository_extension_impl(module_ctx):
+     if module.tags.configure:
+         kwargs["api_level"] = module.tags.configure[0].api_level
+         kwargs["build_tools_version"] = module.tags.configure[0].build_tools_version
+-        kwargs["path"] = module.tags.configure[0].path
++        kwargs["paths"] = module.tags.configure[0].paths
+ 
+     _android_sdk_repository(
+         name = "androidsdk",
+         **kwargs
+     )
++    return module_ctx.extension_metadata(reproducible = True)
+ 
+ android_sdk_repository_extension = module_extension(
+     implementation = _android_sdk_repository_extension_impl,
++    os_dependent = True,
+     tag_classes = {
+         "configure": tag_class(attrs = {
+-            "path": attr.string(),
++            "paths": attr.string_dict(),
+             "api_level": attr.int(),
+             "build_tools_version": attr.string(),
+         }),
+-- 
+2.53.0.273.g2a3d683680-goog
+

@@ -1,0 +1,227 @@
+# Copyright 2024 - The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+module(
+    name = "goldfish",
+    version = "0.0.1",
+)
+
+bazel_dep(name = "goldfish_build", version = "0.0.3")
+bazel_dep(name = "goldfish_prebuilts_common", version = "0.0.1")
+bazel_dep(name = "mesa3d", version = "0.0.1")
+bazel_dep(name = "llvm-project", version = "21.1.8.aemu")
+bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "bazel_skylib", version = "1.8.1")
+bazel_dep(name = "bazel_lib", version = "3.1.1")
+bazel_dep(name = "rules_license", version = "1.0.0")
+bazel_dep(name = "rules_cc", version = "0.2.3")
+bazel_dep(name = "rules_pkg", version = "1.1.0")
+bazel_dep(name = "rules_python", version = "1.6.3")
+bazel_dep(name = "rules_proto", version = "7.1.0")
+bazel_dep(name = "rules_gcs", version = "1.0.1")
+bazel_dep(name = "rules_java", version = "8.11.0")
+bazel_dep(name = "rules_kotlin", version = "2.3.20")
+bazel_dep(name = "rules_jvm_external", version = "6.10")
+bazel_dep(name = "aspect_bazel_lib", version = "2.19.2")
+bazel_dep(name = "aspect_rules_js", version = "3.4.1")
+bazel_dep(name = "aspect_rules_ts", version = "3.10.1")
+bazel_dep(name = "aspect_rules_esbuild", version = "0.27.0")
+bazel_dep(name = "rules_nodejs", version = "6.3.3.aemu")
+
+rules_ts_ext = use_extension("@aspect_rules_ts//ts:extensions.bzl", "typescript")
+rules_ts_ext.deps()
+use_repo(rules_ts_ext, "npm_typescript")
+
+npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm")
+npm.npm_translate_lock(
+    name = "aquarium_npm",
+    pnpm_lock = "//emulator/ui/aquarium:pnpm-lock.yaml",
+    verify_node_modules_ignored = "//:.bazelignore",
+)
+use_repo(npm, "aquarium_npm")
+
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+use_repo(pip, "pypi_aemu")
+
+maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
+maven.install(
+    artifacts = [
+        "org.jetbrains.compose.ui:ui-desktop:1.7.0",
+        "org.jetbrains.compose.foundation:foundation-desktop:1.7.0",
+        "org.jetbrains.compose.material3:material3-desktop:1.7.0",
+        "org.jetbrains.compose.runtime:runtime-desktop:1.7.0",
+    ],
+    repositories = [
+        "https://repo.maven.apache.org/maven2/",
+        "https://maven.google.com",
+        "https://maven.pkg.jetbrains.space/public/p/compose/dev",
+    ],
+)
+use_repo(maven, "maven")
+
+bazel_dep(name = "rules_shell", version = "0.5.1")
+bazel_dep(name = "zlib", version = "1.3.1.bcr.5")
+bazel_dep(name = "protobuf", version = "32.1")
+bazel_dep(name = "boringssl", version = "0.20251124.0")
+bazel_dep(name = "tink_cc", version = "2.7.0")
+bazel_dep(name = "c-ares", version = "1.34.6")
+bazel_dep(name = "grpc-java", version = "1.82.0")
+bazel_dep(name = "grpc", version = "1.81.1.aemu")
+bazel_dep(name = "glib", version = "2.82.2.bcr.5.aemu")
+bazel_dep(name = "libuv", version = "1.48.0.aemu")
+bazel_dep(name = "aemu", version = "0.0.2")
+bazel_dep(name = "webrtc", version = "152.0.0.aemu")
+bazel_dep(name = "abseil-cpp", version = "20260526.0")
+bazel_dep(name = "googletest", version = "1.17.0")
+bazel_dep(name = "google_benchmark", version = "1.9.5")
+bazel_dep(name = "re2", version = "2024-07-02.bcr.1")
+bazel_dep(name = "nlohmann_json", version = "3.12.0")
+bazel_dep(name = "tinyobjloader", version = "2.0.0-rc1.bcr.1")
+bazel_dep(name = "tinygltf", version = "2.9.6.bcr.1")
+bazel_dep(name = "vulkan-headers", version = "0.0.1")
+bazel_dep(name = "crashpad", version = "0.0.1")
+bazel_dep(name = "breakpad", version = "0.0.1")
+bazel_dep(name = "libyuv", version = "1787")
+bazel_dep(name = "gfxstream", version = "0.0.1")
+bazel_dep(name = "pixman", version = "0.0.1")
+bazel_dep(name = "libjpeg_turbo", version = "3.1.3.bcr.5")
+bazel_dep(name = "libpng", version = "0.0.1")
+bazel_dep(name = "libvpx", version = "1.16.0.bcr.beta.1")
+bazel_dep(name = "libva", version = "2.22.0")
+bazel_dep(name = "llhttp", version = "9.4.3")
+bazel_dep(name = "libsrtp2", version = "2.3.0")
+bazel_dep(name = "qemu", version = "0.0.1")
+bazel_dep(name = "tools_emulator", version = "0.0.1")
+bazel_dep(name = "libuuid", version = "2.41.2.aemu")
+bazel_dep(name = "curl", version = "8.12.0")
+bazel_dep(name = "libx11", version = "1.8.12.bcr.3.aemu")
+bazel_dep(name = "libxcb", version = "1.17.0.bcr.2.aemu")
+
+# Perfetto tracing
+bazel_dep(name = "perfetto", version = "54.0")
+
+# screen recording
+bazel_dep(name = "x264", version = "0.148")
+bazel_dep(name = "ffmpeg", version = "8.0.aemu")
+
+# modem_simulator
+bazel_dep(name = "jsoncpp", version = "1.9.6")
+bazel_dep(name = "tinyxml2", version = "10.0.0")
+bazel_dep(name = "utf8proc", version = "2.11.0")
+
+# On Windows we package some DLLs in the release zip..
+custom_toolchains = use_extension("@goldfish_build//extensions:toolchain.bzl", "toolchain")
+use_repo(custom_toolchains, "dism_adk", "toolchain_hub")
+
+# For studio_stats.proto
+new_local_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")
+
+new_local_repository(
+    name = "studio_stats",
+    build_file = "//:studio_stats.BUILD",
+    path = "tools/analytics-library/protos/src/main/proto",
+)
+
+new_local_repository(
+    name = "prebuilt_python_windows",
+    build_file = "//:python_windows.BUILD",
+    path = "prebuilts/python/windows-x86",
+)
+
+new_local_repository(
+    name = "ver_testdata",
+    build_file = "//emulator/libs/ver:ver_testdata.BUILD",
+    path = "prebuilts/android-emulator-build/common",
+)
+
+local_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:local.bzl", "local_repository")
+
+local_repository(
+    name = "prebuilt_android_sdk",
+    path = "prebuilts/android/android-sdk",
+)
+
+multisource_repo = use_extension("@goldfish_build//extensions:multisource_repo.bzl", "multisource_repo")
+
+# BEGIN upload_fishtank
+multisource_repo.file(
+    name = "fishtank-linux",
+    aosp = {
+        "local_file": "@goldfish_build//utils:empty.zip",
+    },
+    goog = {
+        "sha256": "e3b926d5b6eebf5e66d55072441ecf088682853043800119c871ca138cf5d725",
+        "url": "gs://emu-next-bazel/fishtank/16314168/FISHTANK-sdk-repo-linux-emu-16314168.zip",
+    },
+)
+multisource_repo.file(
+    name = "fishtank-linux_internal",
+    aosp = {
+        "local_file": "@goldfish_build//utils:empty.zip",
+    },
+    goog = {
+        "sha256": "797c994fa2bac94725e5732c910379a464c3ef18df31aa4306fc8156987f7a0f",
+        "url": "gs://emu-next-bazel/fishtank/16314168/internal/FISHTANK-sdk-repo-linux-emu-16314168.zip",
+    },
+)
+multisource_repo.file(
+    name = "fishtank-mac",
+    aosp = {
+        "local_file": "@goldfish_build//utils:empty.zip",
+    },
+    goog = {
+        "sha256": "084a8654529dd28c107f39cec3a006c012794d8a1f9fefa03cae645b88f94b81",
+        "url": "gs://emu-next-bazel/fishtank/16314168/FISHTANK-sdk-repo-darwin_aarch64-emu-16314168.zip",
+    },
+)
+multisource_repo.file(
+    name = "fishtank-windows",
+    aosp = {
+        "local_file": "@goldfish_build//utils:empty.zip",
+    },
+    goog = {
+        "sha256": "ae19aadd5745fff51da7ed41171aa0aa06459fba9c2ccb04e3dac6c62370e930",
+        "url": "gs://emu-next-bazel/fishtank/16314168/FISHTANK-sdk-repo-windows-emu-16314168.zip",
+    },
+)
+# END upload_fishtank
+
+# System image archives (API 29-37) are defined in the compact catalog at
+# build/bazel/extensions/android_repos.bzl (updated via build/bazel/utils/update_sysimage.py).
+use_repo(
+    multisource_repo,
+    "android16k-arm64-v8a",
+    "android16k-x86_64",
+    "fishtank-linux",
+    "fishtank-linux_internal",
+    "fishtank-mac",
+    "fishtank-windows",
+    "sysimg-android-29-arm64-v8a",
+    "sysimg-android-29-x86_64",
+    "sysimg-android-30-arm64-v8a",
+    "sysimg-android-30-x86_64",
+    "sysimg-android-31-arm64-v8a",
+    "sysimg-android-31-x86_64",
+    "sysimg-android-32-arm64-v8a",
+    "sysimg-android-32-x86_64",
+    "sysimg-android-33-arm64-v8a",
+    "sysimg-android-33-x86_64",
+    "sysimg-android-34-arm64-v8a",
+    "sysimg-android-34-x86_64",
+    "sysimg-android-35-arm64-v8a",
+    "sysimg-android-35-x86_64",
+    "sysimg-android-36-arm64-v8a",
+    "sysimg-android-36-x86_64",
+    "sysimg-android-37-arm64-v8a",
+    "sysimg-android-37-x86_64",
+)

@@ -1,0 +1,39 @@
+{
+  "shims": [
+    {
+      "target": ".*",
+      "shims": {
+        "restrict_to": "cc_library|cc_binary|cc_interface_binary",
+        // Our sysroot is too old so we need to introduce these
+        "+copts": [
+          // asprintf, vasprintf
+          "-Wno-implicit-function-declaration"
+        ]
+      }
+    },
+    {
+      "target": "xshmfence",
+      "shims": {
+        "_bzl_type": "cc_library",
+        "hdrs": ["src/xshmfence.h"],
+        "strip_include_prefix": "src",
+        "include_prefix": "X11",
+        "-linkshared": 1 // TODO: this line doesn't work yet
+      }
+    }
+  ],
+  // These are the bazel mappings we are going to use for
+  // external dependencies. For every pkg config dependency
+  // you will need to provide a bazel target
+  "external_deps": {
+    "xproto": [
+      "@xorgproto//:xorgproto"
+    ]
+  },
+  // The actual set of targets you wish to generate bazel targets for.
+  // These are the targets that will be exported.
+  "export": [
+    "xshmfence"
+  ],
+  "exclude": []
+}

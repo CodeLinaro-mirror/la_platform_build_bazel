@@ -1,0 +1,49 @@
+module(
+    name = "goldfish_build",
+    version = "0.0.3",
+)
+
+bazel_dep(name = "platforms", version = "0.0.11")
+bazel_dep(name = "bazel_skylib", version = "1.7.1")
+bazel_dep(name = "apple_support", version = "2.2.0")
+bazel_dep(name = "rules_cc", version = "0.0.14")
+bazel_dep(name = "rules_gcs", version = "1.0.1")
+bazel_dep(name = "rules_java", version = "8.11.0")
+bazel_dep(name = "rules_rust", version = "0.67.0")
+bazel_dep(name = "rules_python", version = "1.6.3")
+bazel_dep(name = "rules_nasm", version = "0.4.0")
+bazel_dep(name = "with_cfg.bzl", version = "0.10.1")
+bazel_dep(name = "rules_license", version = "1.0.0")
+bazel_dep(name = "rules_pkg", version = "1.1.0")
+bazel_dep(name = "sevenzip", version = "24.09")
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "bazel_toolchains",
+    sha256 = "907ad3a40dc6065b30d95f8444f4f0a45de011faa8ef4739006f002d7a0e6ed5",
+    strip_prefix = "bazel-toolchains-cb0929a385a058d1839db410e0aca4d23e3543df",
+    url = "https://github.com/bazelbuild/bazel-toolchains/archive/cb0929a385a058d1839db410e0aca4d23e3543df.tar.gz",
+)
+
+http_archive(
+    name = "arm_sysroot",
+    build_file = "//toolchains/cc/linux_clang:gcc_arm64.BUILD",
+    patch_strip = 1,
+    patches = ["//toolchains/cc/linux_clang/patches:Resolve-libc-relative-to-sysroot-aarch64_none_linux_gnu.patch"],
+    sha256 = "12fcdf13a7430655229b20438a49e8566e26551ba08759922cdaf4695b0d4e23",
+    strip_prefix = "arm-gnu-toolchain-13.2.Rel1-x86_64-aarch64-none-linux-gnu",
+    url = "https://developer.arm.com/-/media/Files/downloads/gnu/13.2.rel1/binrel/arm-gnu-toolchain-13.2.rel1-x86_64-aarch64-none-linux-gnu.tar.xz?rev=22c39fc25e5541818967b4ff5a09ef3e&hash=B9FEDC2947EB21151985C2DC534ECCEC",
+)
+
+custom_toolchain = use_extension("//extensions:toolchain.bzl", "toolchain")
+use_repo(custom_toolchain, "toolchain_hub", "windows_test_tools")
+
+register_toolchains(
+    "@toolchain_hub//cc/linux_clang:all",
+    "@toolchain_hub//cc/mac_clang:all",
+    "@toolchain_hub//cc/windows_clang:all",
+    "@toolchain_hub//java/linux:all",
+    "@toolchain_hub//java/mac_arm64:all",
+    "@toolchain_hub//java/windows:all",
+)

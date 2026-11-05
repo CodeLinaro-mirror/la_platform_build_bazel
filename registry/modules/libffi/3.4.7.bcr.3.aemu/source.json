@@ -1,0 +1,15 @@
+{
+    "url": "https://github.com/libffi/libffi/releases/download/v3.4.7/libffi-3.4.7.tar.gz",
+    "integrity": "sha256-E4YH3uJovezzdK35FEwA6DnjhUH3XySh/PGLeP2kiy0=",
+    "strip_prefix": "libffi-3.4.7",
+    "overlay": {
+        "BUILD.bazel": "sha256-hEmUxN3jJup4OFUmFR52Un0zV08pU90M1X7q3TYURT8=",
+        "MODULE.bazel": "sha256-mwG2k5GRJd9HqALxDMtSw024IF+3CARHbr0Ah8FAI/Q=",
+        "fficonfig.h.in": "sha256-Cf6vxX1mdV52LxxK4IjJc/iSvQqbcgLyhC7DWCdotig=",
+        "libffi.bzl": "sha256-o4CvQr+a6pwr2KQPI+c1ifKcpE71xx48ZVlaHKXCnyg="
+    },
+    "patch_strip": 0,
+    "patches": {
+        "ucrt_comdat_collisions.patch": "sha256-ZZcK4ONJdwmEIHMEoM7Ag+cHsti5nX4uLMIHtvcrQHY="
+    }
+}

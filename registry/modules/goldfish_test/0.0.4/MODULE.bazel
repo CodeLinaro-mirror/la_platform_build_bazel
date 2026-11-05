@@ -1,0 +1,340 @@
+"""Goldfish test module."""
+
+module(
+    name = "goldfish_test",
+    version = "0.0.4",
+)
+
+bazel_dep(name = "goldfish", version = "0.0.1")
+bazel_dep(name = "goldfish_build", version = "0.0.3")
+bazel_dep(name = "goldfish_prebuilts_common", version = "0.0.1")
+bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "rules_gcs", version = "1.0.1")
+bazel_dep(name = "rules_kotlin", version = "2.1.6")
+bazel_dep(name = "rules_java", version = "8.14.0")
+bazel_dep(name = "rules_pkg", version = "1.1.0")
+bazel_dep(name = "rules_python", version = "1.6.3")
+bazel_dep(name = "grpc-java", version = "1.75.0")
+bazel_dep(name = "grpc", version = "1.74.1")
+bazel_dep(name = "protobuf", version = "33.4")
+bazel_dep(name = "aemu", version = "0.0.2")
+
+# Enable Java gRPC compilation
+bazel_dep(name = "rules_jvm_external", version = "6.7")
+
+# Note: We expect the ANDROID_HOME variable to point to an actual android sdk
+bazel_dep(name = "rules_android", version = "0.7.1.aemu")
+
+remote_android_extensions = use_extension("@rules_android//bzlmod_extensions:android_extensions.bzl", "remote_android_tools_extensions")
+use_repo(remote_android_extensions, "android_tools")
+
+android_sdk_repository_extension = use_extension("@rules_android//rules/android_sdk_repository:rule.bzl", "android_sdk_repository_extension")
+use_repo(android_sdk_repository_extension, "androidsdk")
+
+maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
+use_repo(maven, "maven")
+
+maven.artifact(
+    testonly = True,
+    artifact = "runner",
+    group = "androidx.test",
+    version = "1.7.0",
+)
+maven.install(
+    artifacts = [
+        # Rerun REPIN=1 bazel run @maven//:pin, and update
+        # the lock_file if you change this list.
+        "androidx.test:core:1.7.0",
+        "androidx.test:rules:1.7.0",
+        "androidx.test.ext:junit:1.3.0",
+        "androidx.test.services:storage:1.6.0",
+        "androidx.test.uiautomator:uiautomator:2.3.0",
+        "com.github.oshi:oshi-core:6.10.0",
+        "com.google.api.grpc:grpc-google-cloud-pubsub-v1:1.125.0",
+        "com.google.api.grpc:proto-google-cloud-pubsub-v1:1.125.0",
+        "com.google.testparameterinjector:test-parameter-injector:1.21",
+        "com.squareup.okhttp:okhttp:2.7.5",
+        "com.squareup.okio:okio:2.10.0",
+        "commons-net:commons-net:3.13.0",
+        "io.grpc:grpc-core:1.75.0",
+        "io.grpc:grpc-android:1.75.0",
+        "io.grpc:grpc-stub:1.75.0",
+        "junit:junit:4.13.2",
+        "net.java.dev.jna:jna:5.14.0",
+        "net.java.dev.jna:jna-platform:5.14.0",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0",
+    ],
+    lock_file = ":maven_install.json",
+    repositories = [
+        "https://repo.maven.apache.org/maven2/",
+        "https://maven.google.com",
+    ],
+    strict_visibility = True,
+)
+
+gcs_archive = use_repo_rule("@rules_gcs//gcs:repo_rules.bzl", "gcs_archive")
+
+gcs_file = use_repo_rule("@rules_gcs//gcs:repo_rules.bzl", "gcs_file")
+
+test_seq_ext = use_extension("//deps/test_seq:extension.bzl", "test_seq_extension")
+test_seq_ext.linux(
+    sha256 = "6f2851933515181e3b37dbc9706d107ac0bbe9921ad6b5222138edf2adee5685",
+    url = "gs://emu-next-bazel/test_seq/test_seq_20261008_1057_RC00/test_seq_linux.zip",
+)
+test_seq_ext.macos(
+    sha256 = "1b70a59a89ea120ce698c91796609fa4e1043b6af52b44a868cac59626ce36be",
+    url = "gs://emu-next-bazel/test_seq/test_seq_20261008_1057_RC00/test_seq_darwin_arm64.zip",
+)
+test_seq_ext.windows(
+    sha256 = "3b828153fe3ce110bdce5e0b4708ac433ee2a95d18de2bb45ddfc12fbdb6d376",
+    url = "gs://emu-next-bazel/test_seq/test_seq_20261008_1057_RC00/test_seq_windows.zip",
+)
+use_repo(test_seq_ext, "test_seq")
+
+local = use_repo_rule("//deps/local:repo.bzl", "local")
+
+local(name = "local")
+
+gcs_file(
+    name = "animation_app",
+    sha256 = "c35cff1a11e49801a0983273c9cb4fab3da87861c1f18946977e7068be3fe494",
+    url = "gs://emu-next-bazel/ab/git_emu-main-dev/emulator-linux_x64_gfxstream/15241783/app-debug.apk",
+)
+
+gcs_archive(
+    name = "tradefed",
+    build_file = "//deps/tradefed:tradefed.BUILD",
+    patches = ["//deps/tradefed:patches/prepend-classpath.patch"],
+    sha256 = "3f94672c0953e934e623953b3aa3fdc15fa3c4d1fcaf1a45bc33308c3bfeb990",
+    url = "gs://emu-next-bazel/ab/tradefed/tradefed/14843258/tradefed.zip",
+)
+
+# Generic BUILD.bazel file which exposes all files in the archive.
+_generic_build = """package(default_visibility = ["//visibility:public"])
+filegroup(
+  name = "all_files",
+  srcs = glob(["**/*"]),
+)
+"""
+
+gcs_archive(
+    name = "android16k-arm64-v8a",
+    build_file_content = _generic_build,
+    sha256 = "66a7bdbeb368ceb20f345cec206c205b304caa90735c333b733bfdd63972d7c0",
+    url = "gs://emu-next-bazel/ab/git_26Q2-emu-release/sdk_gphone16k_arm64-userdebug/16571990/sdk-repo-linux-system-images-16571990.zip",
+)
+
+gcs_archive(
+    name = "android16k-x86_64",
+    build_file_content = _generic_build,
+    sha256 = "94936d2fb7d8bd1d0c2411510ca7e06ce93184695cad8a43fea036660ffb972d",
+    url = "gs://emu-next-bazel/ab/git_26Q2-emu-release/sdk_gphone16k_x86_64-userdebug/16571990/sdk-repo-linux-system-images-16571990.zip",
+)
+
+gcs_archive(
+    name = "android16k-x86_64-user",
+    build_file_content = _generic_build,
+    sha256 = "456a0027d1e833daedf0a6edeface2c9ffcaad0e4a31c46bb1b7672d27de7b7f",
+    url = "gs://emu-next-bazel/ab/git_26Q2-emu-release/sdk_gphone16k_x86_64-user-cts/15982542/signed-x86_64-sdk-repo-linux-system-images-15982542.zip",
+)
+
+gcs_archive(
+    name = "sysimg-android-37-arm64-v8a",
+    build_file_content = _generic_build,
+    sha256 = "66a7bdbeb368ceb20f345cec206c205b304caa90735c333b733bfdd63972d7c0",
+    url = "gs://emu-next-bazel/ab/git_26Q2-emu-release/sdk_gphone16k_arm64-userdebug/16571990/sdk-repo-linux-system-images-16571990.zip",
+)
+
+gcs_archive(
+    name = "sysimg-android-37-x86_64",
+    build_file_content = _generic_build,
+    sha256 = "94936d2fb7d8bd1d0c2411510ca7e06ce93184695cad8a43fea036660ffb972d",
+    url = "gs://emu-next-bazel/ab/git_26Q2-emu-release/sdk_gphone16k_x86_64-userdebug/16571990/sdk-repo-linux-system-images-16571990.zip",
+)
+
+gcs_archive(
+    name = "sysimg-android-37-x86_64-user",
+    build_file_content = _generic_build,
+    sha256 = "456a0027d1e833daedf0a6edeface2c9ffcaad0e4a31c46bb1b7672d27de7b7f",
+    url = "gs://emu-next-bazel/ab/git_26Q2-emu-release/sdk_gphone16k_x86_64-user-cts/15982542/signed-x86_64-sdk-repo-linux-system-images-15982542.zip",
+)
+
+gcs_archive(
+    name = "build-tools-linux",
+    build_file_content = _generic_build,
+    sha256 = "321e687caa570210bf4acd80e8cfbe901d17368d83f51976ccbba3656093fe2b",
+    url = "gs://emu-next-bazel/ab/aosp-sdk-release/sdk/13278306/sdk-repo-linux-build-tools-13278306.zip",
+)
+
+gcs_archive(
+    name = "build-tools-mac",
+    build_file_content = _generic_build,
+    sha256 = "40f143dda6d1d4b7028e45e96c5c5fe18227252880679465218881bd947c44f9",
+    url = "gs://emu-next-bazel/ab/aosp-sdk-release/sdk_mac/13278306/sdk-repo-darwin-build-tools-13278306.zip",
+)
+
+# API 29-37 system images, CTS, and CTS-Verifier archives from the compact catalog
+# in build/bazel/extensions/android_repos.bzl.
+multisource_repo = use_extension("@goldfish_build//extensions:multisource_repo.bzl", "multisource_repo")
+use_repo(
+    multisource_repo,
+    "cts-android-29-arm64",
+    "cts-android-29-x86-64",
+    "cts-android-30-arm64",
+    "cts-android-30-x86-64",
+    "cts-android-31-arm64",
+    "cts-android-31-x86-64",
+    "cts-android-32-arm64",
+    "cts-android-32-x86-64",
+    "cts-android-33-arm64",
+    "cts-android-33-x86-64",
+    "cts-android-34-arm64",
+    "cts-android-34-x86-64",
+    "cts-android-35-arm64",
+    "cts-android-35-x86-64",
+    "cts-android-36-arm64",
+    "cts-android-36-x86-64",
+    "cts-android-37-arm64",
+    "cts-android-37-x86-64",
+    "cts-arm64",
+    "cts-verifier",
+    "cts-verifier-android-29-arm64",
+    "cts-verifier-android-29-x86-64",
+    "cts-verifier-android-30-arm64",
+    "cts-verifier-android-30-x86-64",
+    "cts-verifier-android-31-arm64",
+    "cts-verifier-android-31-x86-64",
+    "cts-verifier-android-32-arm64",
+    "cts-verifier-android-32-x86-64",
+    "cts-verifier-android-33-arm64",
+    "cts-verifier-android-33-x86-64",
+    "cts-verifier-android-34-arm64",
+    "cts-verifier-android-34-x86-64",
+    "cts-verifier-android-35-arm64",
+    "cts-verifier-android-35-x86-64",
+    "cts-verifier-android-36-arm64",
+    "cts-verifier-android-36-x86-64",
+    "cts-verifier-android-37-arm64",
+    "cts-verifier-android-37-x86-64",
+    "cts-x86-64",
+    "sysimg-android-29-arm64-v8a",
+    "sysimg-android-29-x86_64",
+    "sysimg-android-30-arm64-v8a",
+    "sysimg-android-30-x86_64",
+    "sysimg-android-31-arm64-v8a",
+    "sysimg-android-31-x86_64",
+    "sysimg-android-32-arm64-v8a",
+    "sysimg-android-32-x86_64",
+    "sysimg-android-33-arm64-v8a",
+    "sysimg-android-33-x86_64",
+    "sysimg-android-34-arm64-v8a",
+    "sysimg-android-34-x86_64",
+    "sysimg-android-35-arm64-v8a",
+    "sysimg-android-35-x86_64",
+    "sysimg-android-36-arm64-v8a",
+    "sysimg-android-36-x86_64",
+)
+
+gcs_archive(
+    name = "cts-media-1.4",
+    build_file_content = _generic_build,
+    sha256 = "c4ca2ac08a9a192b8ed9a1e13c3b5d0c4b46a609a1608835d3915e76e30ab477",
+    url = "gs://emu-next-bazel/source.android.com/android-cts-media-1.4.zip",
+)
+
+gcs_archive(
+    name = "cts-media-1.5",
+    build_file_content = _generic_build,
+    sha256 = "0d047961309c7956442ef9c7a6559e3fe8cbb952c7369622f08f899c9e881ce7",
+    url = "gs://emu-next-bazel/source.android.com/android-cts-media-1.5.zip",
+)
+
+gcs_archive(
+    name = "gts",
+    build_file_content = _generic_build,
+    sha256 = "0a14cb722bc37b993d68091779b8c002702e5cf85d846ca932f9bbf0c6e6252a",
+    url = "gs://emu-next-bazel/ab/git_26Q2-release/test_suites_arm64/15492250/signed-android-gts.zip",
+)
+
+gcs_archive(
+    name = "gears",
+    build_file_content = _generic_build,
+    sha256 = "29fe9e27f76fe779cd3c110b76b8ae4d78369d6b6052a3b559cec73f88135b96",
+    url = "gs://emu-next-bazel/apps/gears/2026-09-17/gears.zip",
+)
+
+gcs_archive(
+    name = "gltf-viewer",
+    build_file_content = _generic_build,
+    sha256 = "9287fb6bf4c4cbc5665552d3c1ebb36fbfd4e9bfcd440986aa6e80bda443be82",
+    url = "gs://emu-next-bazel/apps/gltf-viewer/2026-09-17/gltf-viewer.zip",
+)
+
+gcs_archive(
+    name = "hellovk",
+    build_file_content = _generic_build,
+    sha256 = "0868f810699a8ff3c12997ce6a002c1437f95bedb0c496c2e192d230a6d165d7",
+    url = "gs://emu-next-bazel/apps/hellovk/2026-09-17/hellovk.zip",
+)
+
+gcs_archive(
+    name = "qr-generator",
+    build_file_content = _generic_build,
+    sha256 = "ea38bbbd96c3a75d534b76fe4ccbaf13408a1112ff61e351edbe29130295d90e",
+    url = "gs://emu-next-bazel/apps/qr-generator/2026-09-17/qr-generator.zip",
+)
+
+gcs_archive(
+    name = "triangle",
+    build_file_content = _generic_build,
+    sha256 = "8adfe2f4cfd3147e6dfc0030209a9c6619fefe3ccf832ada8c71943e9b4fb3de",
+    url = "gs://emu-next-bazel/apps/triangle/2026-09-17/triangle.zip",
+)
+
+gcs_archive(
+    name = "vulkan_samples",
+    build_file_content = _generic_build,
+    sha256 = "1e1bbd4db30c256668d6c087356c85cbcd1defe18dc4571cf9badbe2d2b8b26a",
+    url = "gs://emu-next-bazel/apps/vulkan_samples/2026-09-17/vulkan_samples.zip",
+)
+
+gcs_archive(
+    name = "vulkancapsviewer",
+    build_file_content = _generic_build,
+    sha256 = "8d62f8e6e0bb4cfc307154d090ffc4a608a532217a0ffcc6e87ef0e11ffd61b3",
+    url = "gs://emu-next-bazel/apps/vulkancapsviewer/2026-09-17/vulkancapsviewer.zip",
+)
+
+gcs_archive(
+    name = "platform-tools-linux",
+    build_file_content = _generic_build,
+    sha256 = "5c377d32e7ba0c1f982417ec588c33d8e379141e806c46c2de26cf42fe6ed51e",
+    url = "gs://emu-next-bazel/ab/aosp-sdk-release/sdk/13278306/sdk-repo-linux-platform-tools-13278306.zip",
+)
+
+gcs_archive(
+    name = "platform-tools-mac",
+    build_file_content = _generic_build,
+    sha256 = "45f3fdc096a584aa83440d0437ba5673fc693d17784293416cdb99213afe07cd",
+    url = "gs://emu-next-bazel/ab/aosp-sdk-release/sdk_mac/13278306/sdk-repo-darwin-platform-tools-13278306.zip",
+)
+
+gcs_archive(
+    name = "sts-arm64",
+    build_file_content = _generic_build,
+    sha256 = "8d8c94bcd628e420bb67ff92d784ad6ae62975c26735f2b791e985445b6dfb94",
+    url = "gs://emu-next-bazel/ab/git_26Q2-sts-release/test_suites_arm64/15499126/android-sts.zip",
+)
+
+gcs_archive(
+    name = "sts-x86-64",
+    build_file_content = _generic_build,
+    sha256 = "b9d44a3a568c038320fad22c4613aba1a3dfea6709666aa3c2405e92cafc21b0",
+    url = "gs://emu-next-bazel/ab/git_26Q2-sts-release/test_suites_x86_64/15499126/android-sts.zip",
+)
+
+gcs_file(
+    name = "emu-main-dev-linux-x64",
+    sha256 = "c31045e20735355624a881f9b876c99661a9273069318e6c512b7963bc837ddb",
+    url = "gs://emu-next-bazel/ab/git_emu-main-dev/emulator-linux_x64_gfxstream/sdk-repo-linux-emulator-15888718.zip",
+)
