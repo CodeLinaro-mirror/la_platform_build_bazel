@@ -1,3 +1,7 @@
+# Top-level .bazelrc for emu-main-next (and emu-next-*) checkouts only.
+# Symlinked to the workspace root by emu-main-next's manifest (default.xml),
+# NOT used by studio-main (where platform/tools/base owns root Bazel files).
+
 import %workspace%/build/bazel/base.bazelrc
 import %workspace%/build/bazel/tool.bazelrc
 

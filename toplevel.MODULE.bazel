@@ -11,7 +11,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""The android emulator."""
+"""Top-level MODULE.bazel for emu-main-next (and emu-next-*) checkouts only.
+
+Symlinked to the workspace root by emu-main-next's manifest (default.xml),
+NOT used by studio-main (where platform/tools/base owns root Bazel files).
+"""
 
 module(
     name = "android_emulator",

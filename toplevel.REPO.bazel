@@ -1,4 +1,9 @@
-"""The top-level REPO.bazel file."""
+"""Top-level REPO.bazel for emu-main-next (and emu-next-*) checkouts only.
+
+Symlinked to the workspace root by emu-main-next's manifest (default.xml),
+NOT used by studio-main (where platform/tools/base owns root Bazel files and
+build/bazel is listed in tools/base/bazel/toplevel.bazelignore).
+"""
 
 # DO NOT EDIT: The ignored directories are derived from external repositories.
 # To update, run:

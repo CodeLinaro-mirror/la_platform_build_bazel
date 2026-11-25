@@ -1,3 +1,7 @@
+# Extra ignored directories for emu-main-next's toplevel.REPO.bazel only
+# (fed to utils/update_repo_bazel.py). NOT used by studio-main, where
+# platform/tools/base/bazel/toplevel.bazelignore owns root ignores.
+
 prebuilts/clang/host/*
 prebuilts/studio/jdk
 tools/analytics-library
