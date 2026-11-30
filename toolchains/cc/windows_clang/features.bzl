@@ -6,6 +6,7 @@ load(
     "env_entry",
     "env_set",
     "feature",
+    "feature_set",
     "flag_group",
     "flag_set",
     "variable_with_value",
@@ -54,6 +55,7 @@ load(
 )
 load(
     "//toolchains/cc/linux_clang:features.bzl",
+    "coverage_feature",
     "linker_param_file_feature",
 )
 
@@ -140,6 +142,54 @@ dbg_feature = feature(
         ),
     ],
     implies = ["generate_pdb_file"],
+)
+
+# LLVM source-based coverage for clang-cl. lld-link is invoked directly and the
+# Windows clang prebuilt lacks the clang_rt.profile.lib that clang-cl requests
+# through /DEFAULTLIB, so links drop that request. Coverage builds link
+# @llvm-project//compiler-rt:profile through
+# --@bazel_tools//tools/cpp:link_extra_libs instead (see toplevel.bazelrc).
+llvm_coverage_map_format_feature = feature(
+    name = "llvm_coverage_map_format",
+    provides = ["profile"],
+    flag_sets = [
+        flag_set(
+            actions = C_COMPILE_ACTIONS + CPP_COMPILE_ACTIONS,
+            flag_groups = [
+                flag_group(
+                    expand_if_available = "gcov_gcno_file",
+                    flags = [
+                        "-fprofile-instr-generate",
+                        "-fcoverage-mapping",
+                        "-fcoverage-compilation-dir=.",
+                    ],
+                ),
+            ],
+        ),
+        flag_set(
+            actions = LINK_ACTIONS,
+            flag_groups = [
+                flag_group(
+                    flags = ["/NODEFAULTLIB:clang_rt.profile.lib"],
+                ),
+            ],
+        ),
+        # link_extra_libs only reaches executables, so DLLs get no profile
+        # runtime: point its hook at a linker-defined symbol so they still link.
+        # Counters in DLLs are not written.
+        flag_set(
+            actions = [
+                ACTION_NAMES.cpp_link_dynamic_library,
+                ACTION_NAMES.cpp_link_nodeps_dynamic_library,
+            ],
+            flag_groups = [
+                flag_group(
+                    flags = ["/ALTERNATENAME:__llvm_profile_runtime=__ImageBase"],
+                ),
+            ],
+        ),
+    ],
+    requires = [feature_set(features = ["coverage"])],
 )
 
 def_file_feature = feature(
@@ -741,6 +791,8 @@ def _cc_features_impl(ctx):
         dbg_feature,
         fastbuild_feature,
         no_ndebug_feature,
+        coverage_feature,
+        llvm_coverage_map_format_feature,
         libraries_to_link_feature,
         get_toolchain_link_flags_feature(ctx.attr.link_flags),
         user_link_flags_feature,
