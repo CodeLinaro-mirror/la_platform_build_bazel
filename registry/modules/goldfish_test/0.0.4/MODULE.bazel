@@ -78,16 +78,16 @@ gcs_file = use_repo_rule("@rules_gcs//gcs:repo_rules.bzl", "gcs_file")
 
 test_seq_ext = use_extension("//deps/test_seq:extension.bzl", "test_seq_extension")
 test_seq_ext.linux(
-    sha256 = "6f2851933515181e3b37dbc9706d107ac0bbe9921ad6b5222138edf2adee5685",
-    url = "gs://emu-next-bazel/test_seq/test_seq_20261008_1057_RC00/test_seq_linux.zip",
+    sha256 = "1012d98b25a2933d0e85bc677dbca18efc726e36d9cab70666d424987d850a29",
+    url = "gs://emu-next-bazel/test_seq/test_seq_20261201_1357_RC00/test_seq_linux_x86_64.zip",
 )
 test_seq_ext.macos(
-    sha256 = "1b70a59a89ea120ce698c91796609fa4e1043b6af52b44a868cac59626ce36be",
-    url = "gs://emu-next-bazel/test_seq/test_seq_20261008_1057_RC00/test_seq_darwin_arm64.zip",
+    sha256 = "34452e7e0612d9ee3e736b970cdc41172d68759f2d2d123ac8cac8cd9821431e",
+    url = "gs://emu-next-bazel/test_seq/test_seq_20261201_1357_RC00/test_seq_darwin_arm64.zip",
 )
 test_seq_ext.windows(
-    sha256 = "3b828153fe3ce110bdce5e0b4708ac433ee2a95d18de2bb45ddfc12fbdb6d376",
-    url = "gs://emu-next-bazel/test_seq/test_seq_20261008_1057_RC00/test_seq_windows.zip",
+    sha256 = "1c76b0c7b1afc1e8f0d6fb75274b29694b4b47508553815f6da098ad8d5fd4c7",
+    url = "gs://emu-next-bazel/test_seq/test_seq_20261201_1357_RC00/test_seq_windows_x86_64.zip",
 )
 use_repo(test_seq_ext, "test_seq")
 
