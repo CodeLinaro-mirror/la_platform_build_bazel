@@ -1,0 +1,13 @@
+{
+    "url": "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/archive/6eb62e1515072827db992c2befd80b71b2d04329.tar.gz",
+    "integrity": "sha256-mv5GzgJoF5nKkH+3mZD/J2h337YyTUjaIbIVuSZJNo0=",
+    "strip_prefix": "VulkanMemoryAllocator-6eb62e1515072827db992c2befd80b71b2d04329",
+    "patch_strip": 1,
+    "patches": {
+        "chromium_mirror_7e55b011.patch": "sha256-JKd3+f1Gr2780swJy97ESWJXjJawm1c2F4+x45duptM="
+    },
+    "overlay": {
+        "BUILD.bazel": "sha256-UKKDg+Nrph/VhxsFTNsbs+sk01dNHreSnZGbuPHiTq4=",
+        "MODULE.bazel": "sha256-ZJpY1ESuQxB8/xqfZRa1X2cW3QuUS7t1UAPoxQLaClE="
+    }
+}
