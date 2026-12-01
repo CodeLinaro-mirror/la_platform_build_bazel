@@ -158,6 +158,26 @@ gcs_archive(
     url = "gs://emu-next-bazel/ab/git_26Q2-emu-release/sdk_gphone16k_x86_64-user-cts/15982542/signed-x86_64-sdk-repo-linux-system-images-15982542.zip",
 )
 
+# Trunk-release system images (keep BEGIN/END markers intact for
+# build/bazel/utils/update_sysimage_trunk.py).
+# BEGIN sysimg-trunk-release-arm64
+gcs_archive(
+    name = "sysimg-trunk-release-arm64",
+    build_file_content = _generic_build,
+    sha256 = "014897e343382fde35fdab7485dc8b88e05d7c464b74f2c5acbb1a8da9659827",
+    url = "gs://emu-next-bazel/ab/git_trunk-release/sdk_gphone16k_arm64-userdebug/17072455/sdk-repo-linux-system-images-17072455.zip",
+)
+# END sysimg-trunk-release-arm64
+
+# BEGIN sysimg-trunk-release-x86_64
+gcs_archive(
+    name = "sysimg-trunk-release-x86_64",
+    build_file_content = _generic_build,
+    sha256 = "891595c8d2b60bb7bacc3e7a9354b7a93dd94a75cf419825170dde01f0f42fac",
+    url = "gs://emu-next-bazel/ab/git_trunk-release/sdk_gphone16k_x86_64-userdebug/17072455/sdk-repo-linux-system-images-17072455.zip",
+)
+# END sysimg-trunk-release-x86_64
+
 gcs_archive(
     name = "build-tools-linux",
     build_file_content = _generic_build,
