@@ -1,5 +1,6 @@
 """Module extension providing repositories for custom toolchains."""
 
+load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 load("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")
 load("@rules_gcs//gcs:repo_rules.bzl", "gcs_archive")
 load("//rules:overlay_repository.bzl", "overlay_repository")
@@ -60,6 +61,11 @@ def _toolchain_impl(ctx):
 
         # Repositories that provide the clang compilers
         new_local_repository(
+            name = "clang_linux_arm64",
+            build_file = "//toolchains/cc/linux_clang:clang_arm64.BUILD",
+            path = "{}/linux-arm64/{}".format(clang_tag.root_path, tool_versions["clang"]),
+        )
+        new_local_repository(
             name = "clang_linux_x64",
             build_file = "//toolchains/cc/linux_clang:clang.BUILD",
             path = "{}/linux-x86/{}".format(clang_tag.root_path, tool_versions["clang"]),
@@ -80,6 +86,16 @@ def _toolchain_impl(ctx):
             path = "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8",
             not_found_ok = True,
             overlay_files = {"BUILD.bazel": "//toolchains/cc/linux_clang:gcc_lib.BUILD"},
+        )
+
+        # Debian Bullseye (glibc 2.31) arm64 sysroot published by Chromium; see
+        # "bullseye_arm64" in https://chromium.googlesource.com/chromium/src/+/9754d6acd2be/build/linux/sysroot_scripts/sysroots.json.
+        http_archive(
+            name = "sysroot_linux_arm64",
+            build_file = "//toolchains/cc/linux_clang:sysroot_arm64.BUILD",
+            sha256 = "c7176a4c7aacbf46bda58a029f39f79a68008d3dee6518f154dcf5161a5486d8",
+            type = "tar.xz",
+            urls = ["https://commondatastorage.googleapis.com/chrome-linux-sysroot/c7176a4c7aacbf46bda58a029f39f79a68008d3dee6518f154dcf5161a5486d8"],
         )
 
         # Host or hermetic SDKs

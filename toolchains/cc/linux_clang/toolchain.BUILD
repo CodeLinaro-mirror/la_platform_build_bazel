@@ -23,6 +23,13 @@ _arm64_imports = [
     "@clang_linux_x64//:compiler_hdrs",
 ]
 
+_arm64_host_imports = [
+    "@clang_linux_arm64//:libcxx",
+    "@clang_linux_arm64//:compiler_rt",
+    "@clang_linux_arm64//:libunwind",
+    "@sysroot_linux_arm64//:libs",
+]
+
 _warning_flags = [
     "-Wall",
     "-Wthread-safety",
@@ -238,5 +245,109 @@ toolchain(
         "@platforms//os:linux",
     ],
     toolchain = "@clang_linux_x64//:objcopy",
+    toolchain_type = "@goldfish_build//toolchains/cc:objcopy_toolchain_type",
+)
+
+cc_features(
+    name = "arm64_host_features",
+    assembler_flags = [
+        "--target=aarch64-unknown-linux-gnu",
+    ],
+    compile_flags = [
+        "--target=aarch64-unknown-linux-gnu",
+        "-fstack-protector-strong",
+        "-fcolor-diagnostics",
+        "-D__STDC_FORMAT_MACROS",
+    ],
+    cxx_flags = [
+        "-std=c++26",
+        "-fno-exceptions",
+    ],
+    link_flags = [
+        "--target=aarch64-unknown-linux-gnu",
+        "-fuse-ld=lld",
+        "-rtlib=compiler-rt",
+        "-Wno-unused-command-line-argument",
+        "-Wl,-z,relro,-z,now",
+        # In-process ThinLTO on rust_shared_library lowers AArch64 outline
+        # atomics (__aarch64_*) after archive scanning, resolving against
+        # Rust's libcompiler_builtins.a.
+        "-Wl,--warn-backrefs-exclude=*libcompiler_builtins*",
+        "-Wl,--as-needed",
+        "-lm",
+        "-ldl",
+        "-Wl,--no-as-needed",
+        "-l:libunwind.a",
+    ],
+    toolchain_imports = _arm64_host_imports,
+    warning_flags = _warning_flags,
+)
+
+cc_toolchain_config(
+    name = "arm64_host_config",
+    cc_features = ":arm64_host_features",
+    cc_tools = [
+        "@clang_linux_arm64//:clang",
+        "@clang_linux_arm64//:clang-tidy",
+        "@clang_linux_arm64//:archiver",
+        "@clang_linux_arm64//:strip",
+        "@clang_linux_arm64//:llvm-cov",
+        "@clang_linux_arm64//:llvm-profdata",
+    ],
+    compiler_name = "clang",
+    identifier = "linux_clang_arm64_host",
+    sysroot = "@sysroot_linux_arm64//:sysroot",
+    target_cpu = "aarch64",
+    toolchain_imports = _arm64_host_imports,
+)
+
+cc_toolchain_dynamic_runtime(
+    name = "arm64_host_dynamic_runtime",
+    libs = _arm64_host_imports,
+)
+
+cc_toolchain_static_runtime(
+    name = "arm64_host_static_runtime",
+    libs = _arm64_host_imports,
+)
+
+cc_toolchain(
+    name = "arm64_host",
+    all_files = ":arm64_host_config",
+    ar_files = "@clang_linux_arm64//:archiver",
+    as_files = "@clang_linux_arm64//:clang",
+    compiler_files = ":arm64_host_config",
+    dwp_files = "@goldfish_build//toolchains/cc:empty",
+    dynamic_runtime_lib = ":arm64_host_dynamic_runtime",
+    linker_files = ":arm64_host_config",
+    objcopy_files = "@goldfish_build//toolchains/cc:empty",
+    static_runtime_lib = ":arm64_host_static_runtime",
+    strip_files = "@clang_linux_arm64//:strip",
+    supports_param_files = True,
+    toolchain_config = ":arm64_host_config",
+)
+
+toolchain(
+    name = "arm64_host_toolchain",
+    exec_compatible_with = [
+        "@platforms//cpu:arm64",
+        "@platforms//os:linux",
+        "@bazel_tools//tools/cpp:clang",
+    ],
+    target_compatible_with = [
+        "@platforms//cpu:arm64",
+        "@platforms//os:linux",
+    ],
+    toolchain = ":arm64_host",
+    toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
+)
+
+toolchain(
+    name = "arm64_objcopy_toolchain",
+    exec_compatible_with = [
+        "@platforms//cpu:arm64",
+        "@platforms//os:linux",
+    ],
+    toolchain = "@clang_linux_arm64//:objcopy",
     toolchain_type = "@goldfish_build//toolchains/cc:objcopy_toolchain_type",
 )
