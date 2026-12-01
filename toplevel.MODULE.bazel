@@ -84,6 +84,9 @@ bazel_dep(name = "xorgproto", version = "2024.1.bcr.1")
 bazel_dep(name = "libxcb", version = "1.17.0.bcr.2.aemu")
 bazel_dep(name = "wayland", version = "1.22.0")
 
+# ANGLE (GLES on Vulkan) built from source, Linux x64 only for now.
+bazel_dep(name = "angle", version = "8127.20261125")
+
 include("//:vendor.MODULE.bazel")
 
 # rules_android is imported by toolchain.MODULE.bazel
