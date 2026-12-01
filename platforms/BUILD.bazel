@@ -79,9 +79,7 @@ platform(
         "@bazel_tools//tools/cpp:clang",
     ],
     exec_properties = EXEC_PROPERTIES,
-    flags = FLAGS_LINUX_COMMON + [
-        "--@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false",
-    ],
+    flags = FLAGS_LINUX_COMMON,
 )
 
 platform(
@@ -137,9 +135,7 @@ platform(
         "@bazel_tools//tools/cpp:clang-cl",
     ],
     exec_properties = EXEC_PROPERTIES,
-    flags = FLAGS_WINDOWS_COMMON + [
-        "--@bazel_tools//tools/test:incompatible_use_default_test_toolchain=false",
-    ],
+    flags = FLAGS_WINDOWS_COMMON,
 )
 
 config_setting(
