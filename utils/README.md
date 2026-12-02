@@ -86,6 +86,27 @@ python utils/update_sysimage.py -b <build_id> [options]
 *   `-f, --force`: Force download and upload even if the file exists on GCS.
 *   `-v, --verbose`: Enable verbose logging.
 
+## `update_sysimage_trunk.py`
+
+This script updates the trunk-release system images (`sysimg-trunk-release-x86_64` and `sysimg-trunk-release-arm64`) in `registry/modules/goldfish_test/*/MODULE.bazel`. It fetches the latest green build (or a specified `--build-id`) from `git_trunk-release`, calculates SHA256 hashes, uploads the archives to `gs://emu-next-bazel/ab/git_trunk-release/...`, and updates `MODULE.bazel`.
+
+### Usage
+```bash
+# Update to the latest green git_trunk-release build
+python utils/update_sysimage_trunk.py
+
+# Update to a specific build ID
+python utils/update_sysimage_trunk.py -b 17072455
+```
+
+### Common Arguments
+*   `-b, --build-id <id>`: Android build ID to fetch. If omitted, fetches the latest green build from `--branch`.
+*   `--branch <branch>`: Android build branch (default: `git_trunk-release`).
+*   `--gcs-bucket <bucket>`: Override the target GCS bucket.
+*   `-f, --force`: Force upload even if the file exists on GCS.
+*   `-n, --dry-run`: Show diff without uploading or modifying `MODULE.bazel`.
+*   `-v, --verbose`: Enable verbose logging.
+
 ### Workflow for MSVC/SDK
 
 1.  Run the script on a Windows machine that has the desired Visual Studio / SDK version installed.
