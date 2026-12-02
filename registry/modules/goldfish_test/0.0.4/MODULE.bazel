@@ -172,11 +172,20 @@ gcs_archive(
     url = "gs://emu-next-bazel/ab/aosp-sdk-release/sdk_mac/13278306/sdk-repo-darwin-build-tools-13278306.zip",
 )
 
-# API 24-37 system images and API 29-37 CTS / CTS-Verifier archives from the compact catalog
+# API 24-37 system images and CTS, and API 29-37 CTS-Verifier archives from the compact catalog
 # in build/bazel/extensions/android_repos.bzl.
 multisource_repo = use_extension("@goldfish_build//extensions:multisource_repo.bzl", "multisource_repo")
 use_repo(
     multisource_repo,
+    "cts-android-24-arm64",
+    "cts-android-24-x86-64",
+    "cts-android-25-arm64",
+    "cts-android-25-x86-64",
+    "cts-android-26-arm64",
+    "cts-android-26-x86-64",
+    "cts-android-27-arm64",
+    "cts-android-28-arm64",
+    "cts-android-28-x86-64",
     "cts-android-29-arm64",
     "cts-android-29-x86-64",
     "cts-android-30-arm64",
@@ -224,22 +233,40 @@ use_repo(
     "sysimg-android-26-x86_64",
     "sysimg-android-27-arm64-v8a",
     "sysimg-android-28-arm64-v8a",
+    "sysimg-android-28-playstore-arm64-v8a",
+    "sysimg-android-28-playstore-x86_64",
     "sysimg-android-28-x86_64",
     "sysimg-android-29-arm64-v8a",
+    "sysimg-android-29-playstore-arm64-v8a",
+    "sysimg-android-29-playstore-x86_64",
     "sysimg-android-29-x86_64",
     "sysimg-android-30-arm64-v8a",
+    "sysimg-android-30-playstore-arm64-v8a",
+    "sysimg-android-30-playstore-x86_64",
     "sysimg-android-30-x86_64",
     "sysimg-android-31-arm64-v8a",
+    "sysimg-android-31-playstore-arm64-v8a",
+    "sysimg-android-31-playstore-x86_64",
     "sysimg-android-31-x86_64",
     "sysimg-android-32-arm64-v8a",
+    "sysimg-android-32-playstore-arm64-v8a",
+    "sysimg-android-32-playstore-x86_64",
     "sysimg-android-32-x86_64",
     "sysimg-android-33-arm64-v8a",
+    "sysimg-android-33-playstore-arm64-v8a",
+    "sysimg-android-33-playstore-x86_64",
     "sysimg-android-33-x86_64",
     "sysimg-android-34-arm64-v8a",
+    "sysimg-android-34-playstore-arm64-v8a",
+    "sysimg-android-34-playstore-x86_64",
     "sysimg-android-34-x86_64",
     "sysimg-android-35-arm64-v8a",
+    "sysimg-android-35-playstore-arm64-v8a",
+    "sysimg-android-35-playstore-x86_64",
     "sysimg-android-35-x86_64",
     "sysimg-android-36-arm64-v8a",
+    "sysimg-android-36-playstore-arm64-v8a",
+    "sysimg-android-36-playstore-x86_64",
     "sysimg-android-36-x86_64",
 )
 
@@ -355,6 +382,23 @@ gcs_archive(
     build_file_content = _generic_build,
     sha256 = "b9d44a3a568c038320fad22c4613aba1a3dfea6709666aa3c2405e92cafc21b0",
     url = "gs://emu-next-bazel/ab/git_26Q2-sts-release/test_suites_x86_64/15499126/android-sts.zip",
+)
+
+# Pinned emulators for @goldfish_test//xts/legacy. Update the URL and sha256 together.
+#
+# Public stable emulator from the SDK manager (classic engine), mirrored from
+# https://dl.google.com/android/repository/emulator-linux_x64-16970787.zip (37.3.10).
+gcs_file(
+    name = "emulator-stable-linux-x64",
+    sha256 = "a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26",
+    url = "gs://emu-next-bazel/emulator/dl.google.com/emulator-linux_x64-16970787.zip",
+)
+
+# Android Build branch git_emu-main-next, target emulator_linux_x64.
+gcs_file(
+    name = "emu-main-next-linux-x64",
+    sha256 = "2fa62969b1f49286d02066b500004cd53d6d4bf5587f7e48c42bcb2e513b19ad",
+    url = "gs://emu-next-bazel/ab/git_emu-main-next/emulator_linux_x64/17074198/sdk-repo-linux-emulator-17074198.zip",
 )
 
 gcs_file(
