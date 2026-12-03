@@ -1,0 +1,12 @@
+{
+    "url": "https://github.com/google/angle/archive/5325970247c108762b103c803fda46d81ce23c67.tar.gz",
+    "integrity": "sha256-Y3LKW6hX5/kNw3iH/xd8TSC57HYHZSVllqAZr8M3c/Q=",
+    "strip_prefix": "angle-5325970247c108762b103c803fda46d81ce23c67",
+    "overlay": {
+        "BUILD.bazel": "sha256-qbwp7sgJJfrwtVWjttOfB8z++oMbClipY85pBYwXqFU=",
+        "MODULE.bazel": "sha256-F2S+Ixjavu82xDovAqUBT1fVOPnTroz7adVSSQ9LewE=",
+        "gen/angle/ANGLEShaderProgramVersion.h": "sha256-q6s9v1GYVGR/csFt2F4yITTHTs7ZkSwHu3+MqPec4k4=",
+        "gen/angle/angle_commit.h": "sha256-9VAcr6+X2VRXwxKZgy/9zZD7aYPq7pDeVKK3gfxhNK8=",
+        "third_party/vulkan_memory_allocator/vma.cpp": "sha256-yCprtW8hIKBbXsr6WVbX+IseF9UCCWKyd+QDlSdwPMU="
+    }
+}

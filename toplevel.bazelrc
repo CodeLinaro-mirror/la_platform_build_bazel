@@ -65,7 +65,7 @@ coverage:windows --test_env=MSYS2_ENV_CONV_EXCL=ANDROID_
 # Gfxstream software GLES (ANGLE) and Vulkan (Lavapipe) test environment.
 common --@gfxstream//common/testenv:graphics_test_environment=gles_angle_vulkan_lavapipe
 common --@gfxstream//common/testenv:vulkan_lavapipe_drivers=@goldfish//emulator/libs/ver:test_vulkan_icds
-common:linux --@gfxstream//common/testenv:gles_angle_drivers=@goldfish_prebuilts_common//ANGLE:lib_linux_x86_64
+common:linux --@gfxstream//common/testenv:gles_angle_drivers=@angle//:gles_drivers
 common:macos --@gfxstream//common/testenv:gles_angle_drivers=@goldfish_prebuilts_common//ANGLE:lib_darwin_aarch64
 common:windows --@gfxstream//common/testenv:gles_angle_drivers=@goldfish_prebuilts_common//ANGLE:lib_windows_x86_64
 
