@@ -60,7 +60,7 @@ def _strip_aspect_impl(target, ctx):
 
     strip_info = []
     for binary in binaries:
-        output_name = "_stripped/" + binary.basename
+        output_name = "_stripped/" + str(hash(binary.dirname)) + "/" + binary.basename
         output = ctx.actions.declare_file(output_name)
         objcopy = toolchain.tool
         args = list(objcopy.args)

@@ -18,6 +18,7 @@ module(
 
 bazel_dep(name = "goldfish_build", version = "0.0.3")
 bazel_dep(name = "goldfish_prebuilts_common", version = "0.0.1")
+bazel_dep(name = "angle", version = "8127.20261125")
 bazel_dep(name = "mesa3d", version = "0.0.1")
 bazel_dep(name = "llvm-project", version = "21.1.8.aemu")
 bazel_dep(name = "platforms", version = "1.0.0")
