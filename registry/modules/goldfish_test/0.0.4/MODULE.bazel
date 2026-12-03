@@ -133,8 +133,8 @@ gcs_archive(
 gcs_archive(
     name = "android16k-x86_64-user",
     build_file_content = _generic_build,
-    sha256 = "456a0027d1e833daedf0a6edeface2c9ffcaad0e4a31c46bb1b7672d27de7b7f",
-    url = "gs://emu-next-bazel/ab/git_26Q2-emu-release/sdk_gphone16k_x86_64-user-cts/15982542/signed-x86_64-sdk-repo-linux-system-images-15982542.zip",
+    sha256 = "0357d6b2496d4a2295092abfa9cb31d0fe85f09d7a8a1b4c5414586cf004beb0",
+    url = "gs://emu-next-bazel/sys-img/dl.google.com/google_apis_playstore/x86_64-playstore-ps16k-37.0_r08.zip",
 )
 
 gcs_archive(
@@ -154,8 +154,8 @@ gcs_archive(
 gcs_archive(
     name = "sysimg-android-37-x86_64-user",
     build_file_content = _generic_build,
-    sha256 = "456a0027d1e833daedf0a6edeface2c9ffcaad0e4a31c46bb1b7672d27de7b7f",
-    url = "gs://emu-next-bazel/ab/git_26Q2-emu-release/sdk_gphone16k_x86_64-user-cts/15982542/signed-x86_64-sdk-repo-linux-system-images-15982542.zip",
+    sha256 = "0357d6b2496d4a2295092abfa9cb31d0fe85f09d7a8a1b4c5414586cf004beb0",
+    url = "gs://emu-next-bazel/sys-img/dl.google.com/google_apis_playstore/x86_64-playstore-ps16k-37.0_r08.zip",
 )
 
 # Trunk-release system images (keep BEGIN/END markers intact for
