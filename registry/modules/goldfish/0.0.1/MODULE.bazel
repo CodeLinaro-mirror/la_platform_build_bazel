@@ -178,3 +178,39 @@ use_repo(
     "sysimg-android-37-arm64-v8a",
     "sysimg-android-37-x86_64",
 )
+
+# Thin Rust `android` launcher from the public Android CLI release.
+# Windows ARM64 reuses the x86_64 binary because the release has no ARM64 one.
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+http_file(
+    name = "android_cli_linux_x86_64",
+    downloaded_file_path = "android",
+    executable = True,
+    sha256 = "2aabb936c5e67d580ba164a9ee6c01e5142db55e2cd567b5c57a25d92b1b84cf",
+    urls = ["https://dl.google.com/android/cli/1.1.16919734/linux_x86_64/android"],
+)
+
+http_file(
+    name = "android_cli_linux_aarch64",
+    downloaded_file_path = "android",
+    executable = True,
+    sha256 = "f5ed787032549a7d3c5b0bcaf21e19c8b2539da8446b80c21a55b450c2ef92b0",
+    urls = ["https://dl.google.com/android/cli/1.1.16919734/linux_arm64/android"],
+)
+
+http_file(
+    name = "android_cli_darwin_aarch64",
+    downloaded_file_path = "android",
+    executable = True,
+    sha256 = "3a7992f7b56974cddadeaeac66b2282c097a41c7660b39ead21a1cc8cc195143",
+    urls = ["https://dl.google.com/android/cli/1.1.16919734/darwin_arm64/android"],
+)
+
+http_file(
+    name = "android_cli_windows_x86_64",
+    downloaded_file_path = "android.exe",
+    executable = True,
+    sha256 = "a236aa879f63ee7f2e4267047b2fcdc2fa09cd56024803e3844df67ff1789636",
+    urls = ["https://dl.google.com/android/cli/1.1.16919734/windows_x86_64/android.exe"],
+)
