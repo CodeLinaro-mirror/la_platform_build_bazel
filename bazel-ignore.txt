@@ -3,6 +3,7 @@
 # platform/tools/base/bazel/toplevel.bazelignore owns root ignores.
 
 prebuilts/clang/host/*
+prebuilts/python/*
 prebuilts/studio/jdk
 tools/analytics-library
 third_party/adt-infra

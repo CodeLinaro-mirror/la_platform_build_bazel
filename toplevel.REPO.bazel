@@ -18,7 +18,7 @@ ignore_directories([
     "prebuilts/android/android-sdk",
     "prebuilts/clang/host/*",
     "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8",
-    "prebuilts/python/windows-x86",
+    "prebuilts/python/*",
     "prebuilts/studio/jdk",
     "third_party/adt-infra",
     "third_party/crashpad",

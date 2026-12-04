@@ -136,7 +136,7 @@ new_local_repository(
 new_local_repository(
     name = "prebuilt_python_windows",
     build_file = "//:python_windows.BUILD",
-    path = "prebuilts/python/windows-x86",
+    path = "prebuilts/python/windows-x86/x64",
 )
 
 new_local_repository(
