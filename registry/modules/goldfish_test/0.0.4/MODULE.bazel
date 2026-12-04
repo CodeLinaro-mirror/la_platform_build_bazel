@@ -164,8 +164,8 @@ gcs_archive(
 gcs_archive(
     name = "sysimg-trunk-release-arm64",
     build_file_content = _generic_build,
-    sha256 = "014897e343382fde35fdab7485dc8b88e05d7c464b74f2c5acbb1a8da9659827",
-    url = "gs://emu-next-bazel/ab/git_trunk-release/sdk_gphone16k_arm64-userdebug/17072455/sdk-repo-linux-system-images-17072455.zip",
+    sha256 = "326f3d170e6eb22889b956c2c2ac2846d7f148320bd638456754203a9bc440fa",
+    url = "gs://emu-next-bazel/ab/git_trunk-release/sdk_gphone16k_arm64-userdebug/17095691/sdk-repo-linux-system-images-17095691.zip",
 )
 # END sysimg-trunk-release-arm64
 
@@ -173,8 +173,8 @@ gcs_archive(
 gcs_archive(
     name = "sysimg-trunk-release-x86_64",
     build_file_content = _generic_build,
-    sha256 = "891595c8d2b60bb7bacc3e7a9354b7a93dd94a75cf419825170dde01f0f42fac",
-    url = "gs://emu-next-bazel/ab/git_trunk-release/sdk_gphone16k_x86_64-userdebug/17072455/sdk-repo-linux-system-images-17072455.zip",
+    sha256 = "d2f82be2fa861cdb9abcc17bc0b61a5cdeee912f70b89ac77a2ab57e14b187d7",
+    url = "gs://emu-next-bazel/ab/git_trunk-release/sdk_gphone16k_x86_64-userdebug/17095691/sdk-repo-linux-system-images-17095691.zip",
 )
 # END sysimg-trunk-release-x86_64
 
