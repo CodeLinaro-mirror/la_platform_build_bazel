@@ -11,7 +11,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""The android emulator."""
+"""Top-level MODULE.bazel for emu-main-next (and emu-next-*) checkouts only.
+
+Symlinked to the workspace root by emu-main-next's manifest (default.xml),
+NOT used by studio-main (where platform/tools/base owns root Bazel files).
+"""
 
 module(
     name = "android_emulator",
@@ -80,6 +84,9 @@ bazel_dep(name = "xorgproto", version = "2024.1.bcr.1")
 bazel_dep(name = "libxcb", version = "1.17.0.bcr.2.aemu")
 bazel_dep(name = "wayland", version = "1.22.0")
 
+# ANGLE (GLES on Vulkan) built from source, Linux x64 only for now.
+bazel_dep(name = "angle", version = "8127.20261125")
+
 include("//:vendor.MODULE.bazel")
 
 # rules_android is imported by toolchain.MODULE.bazel
@@ -134,29 +141,7 @@ maven.install(
     strict_visibility = True,
     version_conflict_policy = "pinned",
 )
-maven.install(
-    name = "android_ide_common_30_1_3",
-    known_contributing_modules = ["rules_android"],
-    # Rerun REPIN=1 bazel run @android_ide_common_30_1_3//:pin to update
-    # the lock_file after upgrading rules_android.
-    lock_file = "//build/bzlmod:maven/android_ide_maven_install.json",
-    repositories = [
-        "https://maven.google.com",
-        "https://repo1.maven.org/maven2",
-    ],
-)
-maven.install(
-    name = "rules_android_maven",
-    known_contributing_modules = ["rules_android"],
-    # Rerun REPIN=1 bazel run @rules_android_maven//:pin to update
-    # the lock_file after upgrading rules_android.
-    lock_file = "//build/bzlmod:maven/rules_android_maven_install.json",
-    repositories = [
-        "https://maven.google.com",
-        "https://repo1.maven.org/maven2",
-    ],
-)
-use_repo(maven, "android_ide_common_30_1_3", "maven", "rules_android_maven")
+use_repo(maven, "maven")
 
 bazel_dep(name = "lavapipe_bazel_deps", version = "0.0.1")
 local_path_override(

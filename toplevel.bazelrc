@@ -1,40 +1,43 @@
+# Top-level .bazelrc for emu-main-next (and emu-next-*) checkouts only.
+# Symlinked to the workspace root by emu-main-next's manifest (default.xml),
+# NOT used by studio-main (where platform/tools/base owns root Bazel files).
+
 import %workspace%/build/bazel/base.bazelrc
 import %workspace%/build/bazel/tool.bazelrc
 
-build --define grpc_no_xds=true
-build --define GRPC_ALLOW_EXCEPTIONS=0
+common --define grpc_no_xds=true
+common --define GRPC_ALLOW_EXCEPTIONS=0
 
 # gtest uses this to build against ABSL
-build --define absl=1
+common --define absl=1
 
 # Fast mode libc++ hardening
-build --copt=-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
-build --host_copt=-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
+common --copt=-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
+common --host_copt=-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
 
 
-build:debug --compilation_mode=dbg --strip=never
-build:release --compilation_mode=opt
-build:release-assert --config=release --copt=-UNDEBUG
-build:debug_symbols --features='generate_debug_symbols'
-build:lto --config=release --features='thin_lto'
+common:debug --compilation_mode=dbg --strip=never
+common:release --compilation_mode=opt
+common:release-assert --config=release --copt=-UNDEBUG
+common:debug_symbols --features='generate_debug_symbols'
+common:lto --config=release --features='thin_lto'
 
-build:asan --features='asan'
+common:asan --features='asan'
 # ASAN hits ODR violations with shared linkage due to rules_proto.
-build:asan --dynamic_mode=off
-build:msan --features='msan'
-build:tsan --features='tsan'
+common:asan --dynamic_mode=off
+common:msan --features='msan'
+common:tsan --features='tsan'
 
-build:citsan --config=ci
-build:citsan --config=debug
-build:citsan --config=tsan
+common:citsan --config=ci
+common:citsan --config=debug
+common:citsan --config=tsan
 
-build:ciasan --config=ci
-build:ciasan --config=debug
-build:ciasan --config=asan
+common:ciasan --config=ci
+common:ciasan --config=debug
+common:ciasan --config=asan
 
 # Clang-tidy execution configuration
-build:tidy --@aemu//tools/clang_tidy:clang_tidy_enabled=true
-test:tidy --@aemu//tools/clang_tidy:clang_tidy_enabled=true
+common:tidy --@aemu//tools/clang_tidy:clang_tidy_enabled=true
 
 # Code coverage configuration (LLVM source-based coverage)
 coverage --build_tests_only
@@ -43,15 +46,28 @@ coverage --combined_report=lcov
 coverage --experimental_use_llvm_covmap
 coverage --experimental_generate_llvm_lcov
 coverage --instrumentation_filter=//emulator[/:],@goldfish//emulator[/:],//common[/:],//host[/:]
+# The Windows clang prebuilt has no profile runtime, so link one built from
+# source into every test. Link statically (as asan does) so no cc_library DLL
+# ends up with instrumented code but no runtime.
+coverage:windows --@bazel_tools//tools/cpp:link_extra_libs=@llvm-project//compiler-rt:profile
+coverage:windows --dynamic_mode=off
+# Bazel's coverage wrapper needs GNU bash, not CI's BusyBox BAZEL_SH.
+coverage:windows --extra_toolchains=@goldfish_build//toolchains/sh:windows_git_bash_toolchain
+# The wrapper starts each test from Git's MSYS bash. Tests whose
+# runfiles-tree exe path is 256+ characters exit 127 there; manifest-only
+# lookup makes tw.exe pass the shorter bazel-out path instead.
+coverage:windows --test_env=RUNFILES_MANIFEST_ONLY=1
+# MSYS also rewrites POSIX-looking env values for the native test
+# (/nonexistent/x becomes C:/Program Files/Git/nonexistent/x). Keep ANDROID_*
+# values from test env attributes literal, as plain bazel test does.
+coverage:windows --test_env=MSYS2_ENV_CONV_EXCL=ANDROID_
 
 # Gfxstream software GLES (ANGLE) and Vulkan (Lavapipe) test environment.
-build --@gfxstream//common/testenv:graphics_test_environment=gles_angle_vulkan_lavapipe
-build:linux --@gfxstream//common/testenv:gles_angle_drivers=@goldfish_prebuilts_common//ANGLE:lib_linux_x86_64
-build:linux --@gfxstream//common/testenv:vulkan_lavapipe_drivers=@goldfish//emulator/libs/ver:test_vulkan_icds
-build:macos --@gfxstream//common/testenv:gles_angle_drivers=@goldfish_prebuilts_common//ANGLE:lib_darwin_aarch64
-build:macos --@gfxstream//common/testenv:vulkan_lavapipe_drivers=@goldfish//emulator/libs/ver:test_vulkan_icds
-build:windows --@gfxstream//common/testenv:gles_angle_drivers=@goldfish_prebuilts_common//ANGLE:lib_windows_x86_64
-build:windows --@gfxstream//common/testenv:vulkan_lavapipe_drivers=@goldfish//emulator/libs/ver:test_vulkan_icds
+common --@gfxstream//common/testenv:graphics_test_environment=gles_angle_vulkan_lavapipe
+common --@gfxstream//common/testenv:vulkan_lavapipe_drivers=@goldfish//emulator/libs/ver:test_vulkan_icds
+common:linux --@gfxstream//common/testenv:gles_angle_drivers=@angle//:gles_drivers
+common:macos --@gfxstream//common/testenv:gles_angle_drivers=@goldfish_prebuilts_common//ANGLE:lib_darwin_aarch64
+common:windows --@gfxstream//common/testenv:gles_angle_drivers=@goldfish_prebuilts_common//ANGLE:lib_windows_x86_64
 
 # User overrides must come last
 try-import %workspace%/user.bazelrc

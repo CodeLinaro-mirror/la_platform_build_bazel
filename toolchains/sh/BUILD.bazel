@@ -1,0 +1,22 @@
+load("@rules_shell//shell/toolchains:sh_toolchain.bzl", "sh_toolchain")
+
+# Bazel's coverage wrapper (@bazel_tools//tools/test:collect_coverage) is a
+# rules_shell sh_binary that needs GNU bash. Windows CI hosts set BAZEL_SH to
+# BusyBox ash, which rejects its bash-only syntax ("bad substitution"), so
+# coverage:windows in toplevel.bazelrc selects Git for Windows' bash with
+# --extra_toolchains. Other builds keep the BAZEL_SH toolchain.
+sh_toolchain(
+    name = "windows_git_bash",
+    launcher = "@bazel_tools//tools/launcher",
+    launcher_maker = "@bazel_tools//tools/launcher:launcher_maker",
+    # bin\bash.exe, unlike usr\bin\bash.exe, puts Git's usr\bin on PATH.
+    path = "C:/Program Files/Git/bin/bash.exe",
+)
+
+toolchain(
+    name = "windows_git_bash_toolchain",
+    target_compatible_with = ["@platforms//os:windows"],
+    toolchain = ":windows_git_bash",
+    toolchain_type = "@rules_shell//shell:toolchain_type",
+    visibility = ["//visibility:public"],
+)

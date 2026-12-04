@@ -1,0 +1,30 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_license//rules:license.bzl", "license")
+
+package(
+    default_applicable_licenses = [":license"],
+)
+
+license(
+    name = "license",
+    package_name = "vulkan_memory_allocator",
+    copyright_notice = "Copyright (c) 2017-2022 Advanced Micro Devices, Inc. All rights reserved.",
+    license_kinds = [
+        "@rules_license//licenses/spdx:MIT",
+    ],
+    license_text = "LICENSE.txt",
+    package_url = "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator",
+    visibility = ["//visibility:public"],
+)
+
+exports_files(["LICENSE.txt"])
+
+# The header only. It includes <vulkan/vulkan.h>, and its implementation is
+# compiled by the user, in one source file that defines VMA_IMPLEMENTATION:
+# which Vulkan headers and which VMA_* settings to use is the user's choice.
+cc_library(
+    name = "vulkan_memory_allocator",
+    hdrs = ["include/vk_mem_alloc.h"],
+    includes = ["include"],
+    visibility = ["//visibility:public"],
+)

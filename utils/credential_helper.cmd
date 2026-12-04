@@ -1,6 +1,6 @@
 @echo off
-if exist "%~dp0..\..\..\prebuilts\python\windows-x86\python.exe" (
-    "%~dp0..\..\..\prebuilts\python\windows-x86\python.exe" "%~dp0cred_helper.py" %*
+if exist "%~dp0..\..\..\prebuilts\python\windows-x86\x64\python.exe" (
+    "%~dp0..\..\..\prebuilts\python\windows-x86\x64\python.exe" "%~dp0cred_helper.py" %*
 ) else (
-    prebuilts\python\windows-x86\python.exe "%~dp0cred_helper.py" %*
+    prebuilts\python\windows-x86\x64\python.exe "%~dp0cred_helper.py" %*
 )

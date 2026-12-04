@@ -38,6 +38,7 @@
 #include <memory>
 #include <ostream>
 #include <string>
+#include <system_error>
 #include <vector>
 
 static const char *kBinaryPathVarName = "WRAPPER_WRAP_BINARY";
@@ -268,6 +269,32 @@ void CreateFile(const std::string path) {
   }
 }
 
+std::string FindExecRootFromArgv0(const char *argv0) {
+  if (argv0 == nullptr || argv0[0] == '\0') {
+    return "";
+  }
+  std::error_code ec;
+  auto wrapper_path =
+      std::filesystem::absolute(std::filesystem::path(argv0), ec);
+  if (ec) {
+    return "";
+  }
+  wrapper_path = wrapper_path.lexically_normal();
+
+  // Walk components from root to find the last "bazel-out" directory, which
+  // sits directly inside the Bazel execution root (preserving any sandbox
+  // execroot path without dereferencing symlinks).
+  std::filesystem::path current;
+  std::filesystem::path execroot;
+  for (const auto &part : wrapper_path) {
+    if (part == "bazel-out" && !current.empty()) {
+      execroot = current;
+    }
+    current /= part;
+  }
+  return execroot.string();
+}
+
 } // namespace
 
 int main(int argc, char *argv[]) {
@@ -276,15 +303,19 @@ int main(int argc, char *argv[]) {
   char *debug = getenv(kDebugFlagVarName);
   unsetenv(kDebugFlagVarName);
 
-  auto execroot = GetCurrentDirectory();
+  const auto cwd = GetCurrentDirectory();
+  auto execroot = cwd;
 
-  // Golang calls the wrapper from its own sandbox so relative paths don't work.
-  // rules_go rewrites the paths to absolute ones and sets "GO_CC_ROOT" to the
-  // execroot path. We use that to correct the tool path and the replaced paths.
-  char *go_cc_root = getenv("GO_CC_ROOT");
-  if (go_cc_root != nullptr) {
+  // Some build tools (e.g. rules_go, cargo_build_script) invoke the wrapper
+  // from a working directory other than Bazel's execroot, so execroot-relative
+  // paths like WRAPPER_WRAP_BINARY do not resolve against cwd.
+  if (const char *go_cc_root = getenv("GO_CC_ROOT"); go_cc_root != nullptr) {
     execroot = go_cc_root;
-    tool_path = std::filesystem::path(go_cc_root) / tool_path;
+  } else if (auto derived = FindExecRootFromArgv0(argv[0]); !derived.empty()) {
+    execroot = derived;
+  }
+  if (execroot != cwd && std::filesystem::path(tool_path).is_relative()) {
+    tool_path = (std::filesystem::path(execroot) / tool_path).string();
   }
 
   std::vector<std::string> processed_args = {};

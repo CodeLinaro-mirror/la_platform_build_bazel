@@ -1,6 +1,6 @@
 # llvm-project (`21.1.8.aemu`)
 
-Configured from upstream `llvm/llvm-project` `llvmorg-21.1.8` (`https://github.com/llvm/llvm-project/releases/tag/llvmorg-21.1.8`) using LLVM's `utils/bazel/llvm-project-overlay/` to build a shared `libLLVM.so` from source for `third_party/mesa3d` (`lavapipe` and `llvmpipe`).
+Configured from upstream `llvm/llvm-project` `llvmorg-21.1.8` (`https://github.com/llvm/llvm-project/releases/tag/llvmorg-21.1.8`) using LLVM's `utils/bazel/llvm-project-overlay/` to build a shared `libLLVM.so` from source for `third_party/mesa3d` (`lavapipe` and `llvmpipe`), plus the compiler-rt profile runtime for `bazel coverage` on Windows.
 
 ## Custom Overlays (`21.1.8.aemu/overlay/`)
 
@@ -13,6 +13,9 @@ Configured from upstream `llvm/llvm-project` `llvmorg-21.1.8` (`https://github.c
 - **`llvm/BUILD.bazel`**:
   - Exposes `//llvm:libLLVM.so` via `cc_opt_alias` (pointing to `//:libLLVM.so`) and defines `//llvm:llvm_shared` (`srcs = ["//:libLLVM.so"]`, `deps = [":llvm_headers"]`), allowing `lavapipe` (`libvulkan_lvp.so`), `llvmpipe` (`libgallium_dri.so`), and emulator packaging targets to share a single `opt`-built `libLLVM.so`.
   - Adds `-std=c++17` and `-fno-rtti` to `llvm_copts` (matching `mesa3d`'s `-fno-rtti` ABI) and splits C/assembly sources in `lib/Support` into `:Support_c`.
+- **`compiler-rt/BUILD.bazel`**: Defines `//compiler-rt:profile`, the source-based coverage runtime (`clang_rt.profile`) built from `compiler-rt/lib/profile` for Windows only, because the Windows clang prebuilt ships no MSVC compiler-rt.
+  - `coverage:windows` in `toplevel.bazelrc` links it into every test through `--@bazel_tools//tools/cpp:link_extra_libs`. It writes raw profile version 10, which the clang prebuilt (`clang-r614150`) emits and its `llvm-profdata` reads; recheck this when updating either this module or the clang prebuilt.
+  - Sets `features = ["-coverage"]` so a broad `--instrumentation_filter` never instruments the runtime itself, and is tagged `__DONT_DEPEND_ON_DEF_PARSER__` (like `@bazel_tools//tools/cpp:link_extra_lib`) to avoid a dependency cycle when `def_parser` is built from source.
 - **`REPO.bazel`**: Calls `ignore_directories(["utils/bazel"])` so `@@llvm-project+//...` skips the un-mounted `utils/bazel/llvm-project-overlay/` template BUILD files in the upstream archive.
 
 ## Patches (`21.1.8.aemu/patches/`)

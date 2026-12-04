@@ -1,0 +1,7 @@
+module(
+    name = "vulkan_memory_allocator",
+    version = "3.1.0-dev.7e55b011",
+)
+
+bazel_dep(name = "rules_cc", version = "0.2.16")
+bazel_dep(name = "rules_license", version = "1.0.0")
