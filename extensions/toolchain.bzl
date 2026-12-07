@@ -92,14 +92,14 @@ def _toolchain_impl(ctx):
         gcs_archive(
             name = "vctools_hermetic",
             build_file = "//toolchains/cc/windows_clang:vctools.BUILD",
-            sha256 = "91e742c5c664aec3e9d9c742077c7319439ffb55be35e68f0232a755e56bb821",
-            url = "gs://emu-next-bazel/hermetic-msvc/msvc_tools_14_50_35717_202610121913.zip",
+            sha256 = "b81eb4a39b7c60be1c2c30fbc1349e64e6877043a153ce9258c637879aa3d810",
+            url = "gs://emu-next-bazel/hermetic-msvc/msvc_tools_14.50.35717_202612042228.tar.zst",
         )
         gcs_archive(
             name = "windows_sdk_hermetic",
             build_file = "//toolchains/cc/windows_clang:sdk.BUILD",
-            sha256 = "6af8e86ac2cf13905a0d6dda3e51e2eb72a98d944458b3da42300814c67394f5",
-            url = "gs://emu-next-bazel/hermetic-msvc/windows_sdk_10_0_26100_0_202601231845.zip",
+            sha256 = "9ac04c455e51202e0709ecbce621996d0e82c00131ce6816304ad4deebc88c5c",
+            url = "gs://emu-next-bazel/hermetic-msvc/windows_sdk_10.0.26100.18.tar.zst",
         )
 
         # Host SDKs
@@ -132,8 +132,8 @@ def _toolchain_impl(ctx):
             gcs_archive(
                 name = "dism_adk",
                 build_file = "//toolchains/cc/windows_clang:dism_adk.BUILD",
-                sha256 = "4baf8013556e402fc3c07584ba0ca6f92aedd5a191664b4d813eccc84884edc9",
-                url = "gs://emu-next-bazel/hermetic-msvc/windows_11_adk_dismapi_10.1.26100.9457.zip",
+                sha256 = "0be7ea15da5237bf172d56339a066a663cf38becdc33ca0dce352b896c60ec56",
+                url = "gs://emu-next-bazel/hermetic-msvc/windows_adk_dismapi_10.1.26100.9457.tar.zst",
             )
 
         if ctx.os.name.lower().startswith("mac") and ctx.getenv("CC_ALLOW_HOST_SDK", "1") in ("1", "true"):
