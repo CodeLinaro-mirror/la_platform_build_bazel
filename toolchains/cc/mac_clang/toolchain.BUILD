@@ -10,46 +10,6 @@ load("@rules_cc//cc:defs.bzl", "cc_toolchain")
 
 package(default_visibility = ["//visibility:public"])
 
-config_setting(
-    name = "is_hermetic_xcode",
-    flag_values = {
-        "@goldfish_build//toolchains/cc/mac_clang:hermetic_xcode": "true",
-    },
-)
-
-alias(
-    name = "xcode_sdk",
-    actual = select({
-        ":is_hermetic_xcode": "@xcode_tools_hermetic//:sdk",
-        "//conditions:default": "@xcode_tools//:sdk",
-    }),
-)
-
-alias(
-    name = "xcode_libcxx",
-    actual = select({
-        ":is_hermetic_xcode": "@xcode_tools_hermetic//:libcxx",
-        "//conditions:default": "@xcode_tools//:libcxx",
-    }),
-)
-
-alias(
-    name = "xcode_frameworks",
-    actual = select({
-        ":is_hermetic_xcode": "@xcode_tools_hermetic//:frameworks",
-        "//conditions:default": "@xcode_tools//:frameworks",
-    }),
-)
-
-alias(
-    name = "xcode_mig",
-    actual = select({
-        ":is_hermetic_xcode": "@xcode_tools_hermetic//:mig",
-        "//conditions:default": "@xcode_tools//:mig",
-    }),
-    visibility = ["//visibility:public"],
-)
-
 toolchain(
     name = "mig_toolchain",
     exec_compatible_with = [
@@ -59,14 +19,14 @@ toolchain(
     target_compatible_with = [
         "@platforms//os:macos",
     ],
-    toolchain = ":xcode_mig",
+    toolchain = "@xcode_tools//:mig",
     toolchain_type = "@goldfish_build//toolchains/cc/mac_clang:mig_toolchain_type",
 )
 
 _imports = [
-    ":xcode_libcxx",
+    "@xcode_tools//:libcxx",
     "@clang_mac_all//:compiler_rt",
-    ":xcode_frameworks",
+    "@xcode_tools//:frameworks",
 ]
 
 _warning_flags = [
@@ -159,7 +119,7 @@ cc_toolchain_config(
     ],
     compiler_name = "clang",
     identifier = "macos_clang_x64",
-    sysroot = ":xcode_sdk",
+    sysroot = "@xcode_tools//:sdk",
     target_cpu = "k8",
     toolchain_imports = _imports,
 )
@@ -270,7 +230,7 @@ cc_toolchain_config(
     ],
     compiler_name = "clang",
     identifier = "macos_clang_arm64",
-    sysroot = ":xcode_sdk",
+    sysroot = "@xcode_tools//:sdk",
     target_cpu = "arm64",
     toolchain_imports = _imports,
 )

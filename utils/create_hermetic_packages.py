@@ -334,7 +334,7 @@ def run_msvc_creation(args):
         copy_instructions.append((str(dia_sdk_path / d), f"ms_dia_sdk/{d}"))
 
     create_zip_package(
-        final_output_path, copy_instructions, args, bazel_target_name="vctools_hermetic"
+        final_output_path, copy_instructions, args, bazel_target_name="vctools"
     )
 
 
@@ -403,7 +403,7 @@ def run_sdk_creation(args):
         final_output_path,
         copy_instructions,
         args,
-        bazel_target_name="windows_sdk_hermetic",
+        bazel_target_name="windows_sdk",
     )
 
 

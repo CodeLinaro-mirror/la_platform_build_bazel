@@ -89,8 +89,6 @@ common:_remote_base --modify_execution_info=CppLTOIndexing=+no-remote
 
 # Config to use hermetic SDKs (enabled by default; overridden in build:aosp)
 common --config=hermetic
-common:hermetic --@goldfish_build//toolchains/cc/mac_clang:hermetic_xcode
-common:hermetic --@goldfish_build//toolchains/cc/windows_clang:hermetic_msvc
 common:hermetic --repo_env=CC_ALLOW_HOST_SDK=0
 
 # Java config
@@ -181,10 +179,8 @@ common:win_aarch64 --platforms=@goldfish_build//platforms:windows_aarch64
 
 # External open-source AOSP configuration (b/555489617).
 # downloader_aosp.cfg blocks storage.googleapis.com (including gs://emu-next-bazel),
-# so --config=aosp cannot download @xcode_tools_hermetic and must fall back to
-# the local host SDK (while default internal builds use hermetic_xcode=true).
+# so --config=aosp cannot download hermetic SDK archives and must fall back to
+# the local host SDK (while default internal builds use CC_ALLOW_HOST_SDK=0).
 common:aosp --repo_env=MULTISOURCE_REPO_TYPE=aosp
 common:aosp --downloader_config=build/bazel/utils/downloader_aosp.cfg
-common:aosp --@goldfish_build//toolchains/cc/mac_clang:hermetic_xcode=false
-common:aosp --@goldfish_build//toolchains/cc/windows_clang:hermetic_msvc=false
 common:aosp --repo_env=CC_ALLOW_HOST_SDK=1

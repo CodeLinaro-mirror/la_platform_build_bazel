@@ -8,91 +8,39 @@ load("@rules_cc//cc:defs.bzl", "cc_toolchain")
 
 package(default_visibility = ["//visibility:public"])
 
-config_setting(
-    name = "is_hermetic_msvc",
-    flag_values = {
-        "@goldfish_build//toolchains/cc/windows_clang:hermetic_msvc": "true",
-    },
-)
-
 alias(
     name = "msvc_runtimes_x64",
-    actual = select({
-        ":is_hermetic_msvc": "@vctools_hermetic//:msvc_runtimes_x64",
-        "//conditions:default": "@vctools//:msvc_runtimes_x64",
-    }),
+    actual = "@vctools//:msvc_runtimes_x64",
 )
 
 alias(
     name = "msvc_runtimes_aarch64",
-    actual = select({
-        ":is_hermetic_msvc": "@vctools_hermetic//:msvc_runtimes_aarch64",
-        "//conditions:default": "@vctools//:msvc_runtimes_aarch64",
-    }),
-)
-
-alias(
-    name = "ml64",
-    actual = select({
-        ":is_hermetic_msvc": "@vctools_hermetic//:ml64",
-        "//conditions:default": "@vctools//:ml64",
-    }),
-)
-
-alias(
-    name = "armasm64",
-    actual = select({
-        ":is_hermetic_msvc": "@vctools_hermetic//:armasm64",
-        "//conditions:default": "@vctools//:armasm64",
-    }),
+    actual = "@vctools//:msvc_runtimes_aarch64",
 )
 
 alias(
     name = "msdia",
-    actual = select({
-        ":is_hermetic_msvc": "@vctools_hermetic//:msdia",
-        "//conditions:default": "@vctools//:msdia",
-    }),
+    actual = "@vctools//:msdia",
 )
 
 alias(
     name = "msvc_dlls_x64",
-    actual = select({
-        ":is_hermetic_msvc": "@vctools_hermetic//:dlls_x64",
-        "//conditions:default": "@vctools//:dlls_x64",
-    }),
+    actual = "@vctools//:dlls_x64",
 )
 
 alias(
     name = "msvc_dlls_aarch64",
-    actual = select({
-        ":is_hermetic_msvc": "@vctools_hermetic//:dlls_aarch64",
-        "//conditions:default": "@vctools//:dlls_aarch64",
-    }),
+    actual = "@vctools//:dlls_aarch64",
 )
 
 alias(
     name = "sdk_libs_x64",
-    actual = select({
-        ":is_hermetic_msvc": "@windows_sdk_hermetic//:sdk_libs_x64",
-        "//conditions:default": "@windows_sdk//:sdk_libs_x64",
-    }),
+    actual = "@windows_sdk//:sdk_libs_x64",
 )
 
 alias(
     name = "sdk_libs_aarch64",
-    actual = select({
-        ":is_hermetic_msvc": "@windows_sdk_hermetic//:sdk_libs_aarch64",
-        "//conditions:default": "@windows_sdk//:sdk_libs_aarch64",
-    }),
-)
-
-alias(
-    name = "resource_compiler_toolchain_x64",
-    actual = select({
-        ":is_hermetic_msvc": "@windows_sdk_hermetic//:resource_compiler_toolchain_x64",
-        "//conditions:default": "@windows_sdk//:resource_compiler_toolchain_x64",
-    }),
+    actual = "@windows_sdk//:sdk_libs_aarch64",
 )
 
 _x64_imports = [
@@ -265,7 +213,7 @@ cc_toolchain_config(
         "@clang_win_x64//:archiver",
         "@clang_win_x64//:llvm-cov",
         "@clang_win_x64//:llvm-profdata",
-        ":ml64",
+        "@vctools//:ml64",
     ],
     compiler_name = "clang-cl",
     identifier = "win_clangcl_x64",
@@ -277,7 +225,7 @@ cc_toolchain(
     name = "x64",
     all_files = ":x64_config",
     ar_files = "@clang_win_x64//:archiver",
-    as_files = ":ml64",
+    as_files = "@vctools//:ml64",
     compiler_files = ":x64_config",
     dwp_files = "@goldfish_build//toolchains/cc:empty",
     linker_files = ":x64_config",
@@ -367,7 +315,7 @@ toolchain(
         "@platforms//cpu:x86_64",
         "@platforms//os:windows",
     ],
-    toolchain = ":resource_compiler_toolchain_x64",
+    toolchain = "@windows_sdk//:resource_compiler_toolchain_x64",
     toolchain_type = "@goldfish_build//toolchains/cc/windows_clang:resource_compiler_toolchain_type",
 )
 
@@ -381,6 +329,6 @@ toolchain(
         "@platforms//cpu:aarch64",
         "@platforms//os:windows",
     ],
-    toolchain = ":resource_compiler_toolchain_x64",
+    toolchain = "@windows_sdk//:resource_compiler_toolchain_x64",
     toolchain_type = "@goldfish_build//toolchains/cc/windows_clang:resource_compiler_toolchain_type",
 )
