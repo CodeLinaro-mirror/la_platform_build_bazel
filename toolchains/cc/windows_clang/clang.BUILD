@@ -28,6 +28,25 @@ filegroup(
 )
 
 cc_tool(
+    name = "llvm-cov",
+    applied_actions = [
+        "gcov",
+        "llvm-cov",
+    ],
+    runfiles = [":bin/libwinpthread-1.dll"],
+    tool = ":bin/llvm-cov.exe",
+    visibility = ["//visibility:public"],
+)
+
+cc_tool(
+    name = "llvm-profdata",
+    applied_actions = ["llvm-profdata"],
+    runfiles = [":bin/libwinpthread-1.dll"],
+    tool = ":bin/llvm-profdata.exe",
+    visibility = ["//visibility:public"],
+)
+
+cc_tool(
     name = "clang-cl",
     applied_actions = C_COMPILE_ACTIONS + OBJC_COMPILE_ACTIONS + CPP_COMPILE_ACTIONS,
     runfiles = glob(

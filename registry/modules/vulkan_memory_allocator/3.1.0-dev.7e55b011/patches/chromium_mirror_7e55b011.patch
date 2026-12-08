@@ -1,0 +1,118 @@
+--- a/include/vk_mem_alloc.h
++++ b/include/vk_mem_alloc.h
+@@ -2713,8 +2713,11 @@
+    #define VMA_NULL   nullptr
+ #endif
+ 
++// Used to silence warnings for implicit fallthrough.
+ #ifndef VMA_FALLTHROUGH
+-    #if __cplusplus >= 201703L || _MSVC_LANG >= 201703L // C++17
++    #if __has_cpp_attribute(clang::fallthrough)
++        #define VMA_FALLTHROUGH [[clang::fallthrough]];
++    #elif __cplusplus >= 201703L || _MSVC_LANG >= 201703L // C++17
+         #define VMA_FALLTHROUGH [[fallthrough]]
+     #else
+         #define VMA_FALLTHROUGH
+@@ -2747,7 +2750,7 @@
+ 
+ #if defined(__ANDROID_API__) && (__ANDROID_API__ < 16)
+ #include <cstdlib>
+-static void* vma_aligned_alloc(size_t alignment, size_t size)
++void* vma_aligned_alloc(size_t alignment, size_t size)
+ {
+     // alignment must be >= sizeof(void*)
+     if(alignment < sizeof(void*))
+@@ -2764,7 +2767,7 @@
+ #include <AvailabilityMacros.h>
+ #endif
+ 
+-static void* vma_aligned_alloc(size_t alignment, size_t size)
++void *vma_aligned_alloc(size_t alignment, size_t size)
+ {
+     // Unfortunately, aligned_alloc causes VMA to crash due to it returning null pointers. (At least under 11.4)
+     // Therefore, for now disable this specific exception until a proper solution is found.
+@@ -2793,17 +2796,17 @@
+     return VMA_NULL;
+ }
+ #elif defined(_WIN32)
+-static void* vma_aligned_alloc(size_t alignment, size_t size)
++void* vma_aligned_alloc(size_t alignment, size_t size)
+ {
+     return _aligned_malloc(size, alignment);
+ }
+ #elif __cplusplus >= 201703L || _MSVC_LANG >= 201703L // C++17
+-static void* vma_aligned_alloc(size_t alignment, size_t size)
++void* vma_aligned_alloc(size_t alignment, size_t size)
+ {
+     return aligned_alloc(alignment, size);
+ }
+ #else
+-static void* vma_aligned_alloc(size_t alignment, size_t size)
++void* vma_aligned_alloc(size_t alignment, size_t size)
+ {
+     VMA_ASSERT(0 && "Could not implement aligned_alloc automatically. Please enable C++17 or later in your compiler or provide custom implementation of macro VMA_SYSTEM_ALIGNED_MALLOC (and VMA_SYSTEM_ALIGNED_FREE if needed) using the API of your system.");
+     return VMA_NULL;
+@@ -3694,7 +3697,7 @@
+             return false;
+         }
+         // This relies on values of VK_IMAGE_USAGE_TRANSFER* being the same VK_BUFFER_IMAGE_TRANSFER*.
+-        const bool deviceAccess = (bufImgUsage & ~(VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT)) != 0;
++        const bool deviceAccess = (bufImgUsage & ~static_cast<VkFlags>(VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT)) != 0;
+         const bool hostAccessSequentialWrite = (allocCreateInfo.flags & VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT) != 0;
+         const bool hostAccessRandom = (allocCreateInfo.flags & VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT) != 0;
+         const bool hostAccessAllowTransferInstead = (allocCreateInfo.flags & VMA_ALLOCATION_CREATE_HOST_ACCESS_ALLOW_TRANSFER_INSTEAD_BIT) != 0;
+@@ -11850,11 +11853,11 @@
+ 
+     VmaMutexLock lock(m_MapAndBindMutex, hAllocator->m_UseMutex);
+     const uint32_t oldTotalMapCount = m_MapCount + m_MappingHysteresis.GetExtraMapping();
+-    m_MappingHysteresis.PostMap();
+     if (oldTotalMapCount != 0)
+     {
+-        m_MapCount += count;
+         VMA_ASSERT(m_pMappedData != VMA_NULL);
++        m_MappingHysteresis.PostMap();
++        m_MapCount += count;
+         if (ppData != VMA_NULL)
+         {
+             *ppData = m_pMappedData;
+@@ -11872,11 +11875,13 @@
+             &m_pMappedData);
+         if (result == VK_SUCCESS)
+         {
++            VMA_ASSERT(m_pMappedData != VMA_NULL);
++            m_MappingHysteresis.PostMap();
++            m_MapCount = count;
+             if (ppData != VMA_NULL)
+             {
+                 *ppData = m_pMappedData;
+             }
+-            m_MapCount = count;
+         }
+         return result;
+     }
+@@ -15599,7 +15604,6 @@
+             }
+             return res;
+         }
+-        VMA_FALLTHROUGH; // Fallthrough
+     case VmaAllocation_T::ALLOCATION_TYPE_DEDICATED:
+         return hAllocation->DedicatedAllocMap(this, ppData);
+     default:
+@@ -15633,7 +15637,7 @@
+     VkBuffer hBuffer,
+     const void* pNext)
+ {
+-    VkResult res = VK_ERROR_UNKNOWN;
++    VkResult res = VK_ERROR_UNKNOWN_COPY;
+     switch(hAllocation->GetType())
+     {
+     case VmaAllocation_T::ALLOCATION_TYPE_DEDICATED:
+@@ -15658,7 +15662,7 @@
+     VkImage hImage,
+     const void* pNext)
+ {
+-    VkResult res = VK_ERROR_UNKNOWN;
++    VkResult res = VK_ERROR_UNKNOWN_COPY;
+     switch(hAllocation->GetType())
+     {
+     case VmaAllocation_T::ALLOCATION_TYPE_DEDICATED:

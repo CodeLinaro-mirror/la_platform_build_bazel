@@ -127,6 +127,7 @@ cc_features(
         "-mmacos-version-min=10.15",
         "-fuse-ld=lld",
         "-rtlib=compiler-rt",
+        "-Wl,-data_const",
     ] + select({
         "@goldfish_build//toolchains/cc:is_bootstrap": [],
         "//conditions:default": ["-Wl,-oso_prefix,{BAZEL_EXECUTION_ROOT}/"],
@@ -244,6 +245,7 @@ cc_features(
         "--target=arm64-apple-darwin-macho",
         "-mmacos-version-min=11",
         "-fuse-ld=lld",
+        "-Wl,-data_const",
     ] + select({
         "@goldfish_build//toolchains/cc:is_bootstrap": [],
         "//conditions:default": ["-Wl,-oso_prefix,{BAZEL_EXECUTION_ROOT}/"],

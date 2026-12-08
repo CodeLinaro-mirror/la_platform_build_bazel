@@ -8,6 +8,7 @@
         "REPO.bazel": "sha256-WfHTKm4lLUguFFcwC3VfW2hLp3nwO/H8MEx+MRoff8U=",
         "clang/BUILD.bazel": "sha256-bCU9PoY+JYI4EyW4cQvvso3au/w8WjLQuYU5aFx2xbU=",
         "clang/include/clang/Config/config.h": "sha256-7L+HpE/FzKiUWtgOfKpd/naU8GJ+J9DuFS3Ng7YQ21M=",
+        "compiler-rt/BUILD.bazel": "sha256-WWbBxb+JxWJZe1bpSkcI2//T1TuuE4FJnc9+OzDid6A=",
         "llvm/BUILD.bazel": "sha256-S17stWrikzrj8PJElLXJmWeH/6RY+PROjul+cH1stlk=",
         "llvm/binary_alias.bzl": "sha256-yGIb97Tjj+hlGvJtWqRFlERhJJbEz6KEEHR2Dzr8i8k=",
         "llvm/cc_plugin_library.bzl": "sha256-48p7Fg8vO+tt1FcOs/yZQN2EiqghvcvQfCGhSDHT1ks=",

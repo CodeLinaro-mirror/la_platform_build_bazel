@@ -1,3 +1,7 @@
+# Top-level vendor.MODULE.bazel for emu-main-next AOSP checkouts only.
+# Symlinked to the workspace root by the AOSP emu-main-next manifest,
+# NOT used by studio-main (where platform/tools/base owns root Bazel files).
+#
 # This is the AOSP vendor module, containing dependencies only needed for AOSP builds.
 #
 # CRITICAL: 'vendor.MODULE.bazel' must be a symlink pointing to this file in the AOSP checkout.

@@ -18,6 +18,7 @@ module(
 
 bazel_dep(name = "goldfish_build", version = "0.0.3")
 bazel_dep(name = "goldfish_prebuilts_common", version = "0.0.1")
+bazel_dep(name = "angle", version = "8127.20261125")
 bazel_dep(name = "mesa3d", version = "0.0.1")
 bazel_dep(name = "llvm-project", version = "21.1.8.aemu")
 bazel_dep(name = "platforms", version = "1.0.0")
@@ -135,7 +136,7 @@ new_local_repository(
 new_local_repository(
     name = "prebuilt_python_windows",
     build_file = "//:python_windows.BUILD",
-    path = "prebuilts/python/windows-x86",
+    path = "prebuilts/python/windows-x86/x64",
 )
 
 new_local_repository(
@@ -153,59 +154,12 @@ local_repository(
 
 multisource_repo = use_extension("@goldfish_build//extensions:multisource_repo.bzl", "multisource_repo")
 
-# BEGIN upload_fishtank
-multisource_repo.file(
-    name = "fishtank-linux",
-    aosp = {
-        "local_file": "@goldfish_build//utils:empty.zip",
-    },
-    goog = {
-        "sha256": "e3b926d5b6eebf5e66d55072441ecf088682853043800119c871ca138cf5d725",
-        "url": "gs://emu-next-bazel/fishtank/16314168/FISHTANK-sdk-repo-linux-emu-16314168.zip",
-    },
-)
-multisource_repo.file(
-    name = "fishtank-linux_internal",
-    aosp = {
-        "local_file": "@goldfish_build//utils:empty.zip",
-    },
-    goog = {
-        "sha256": "797c994fa2bac94725e5732c910379a464c3ef18df31aa4306fc8156987f7a0f",
-        "url": "gs://emu-next-bazel/fishtank/16314168/internal/FISHTANK-sdk-repo-linux-emu-16314168.zip",
-    },
-)
-multisource_repo.file(
-    name = "fishtank-mac",
-    aosp = {
-        "local_file": "@goldfish_build//utils:empty.zip",
-    },
-    goog = {
-        "sha256": "084a8654529dd28c107f39cec3a006c012794d8a1f9fefa03cae645b88f94b81",
-        "url": "gs://emu-next-bazel/fishtank/16314168/FISHTANK-sdk-repo-darwin_aarch64-emu-16314168.zip",
-    },
-)
-multisource_repo.file(
-    name = "fishtank-windows",
-    aosp = {
-        "local_file": "@goldfish_build//utils:empty.zip",
-    },
-    goog = {
-        "sha256": "ae19aadd5745fff51da7ed41171aa0aa06459fba9c2ccb04e3dac6c62370e930",
-        "url": "gs://emu-next-bazel/fishtank/16314168/FISHTANK-sdk-repo-windows-emu-16314168.zip",
-    },
-)
-# END upload_fishtank
-
 # System image archives (API 29-37) are defined in the compact catalog at
 # build/bazel/extensions/android_repos.bzl (updated via build/bazel/utils/update_sysimage.py).
 use_repo(
     multisource_repo,
     "android16k-arm64-v8a",
     "android16k-x86_64",
-    "fishtank-linux",
-    "fishtank-linux_internal",
-    "fishtank-mac",
-    "fishtank-windows",
     "sysimg-android-29-arm64-v8a",
     "sysimg-android-29-x86_64",
     "sysimg-android-30-arm64-v8a",
@@ -224,4 +178,40 @@ use_repo(
     "sysimg-android-36-x86_64",
     "sysimg-android-37-arm64-v8a",
     "sysimg-android-37-x86_64",
+)
+
+# Thin Rust `android` launcher from the public Android CLI release.
+# Windows ARM64 reuses the x86_64 binary because the release has no ARM64 one.
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+http_file(
+    name = "android_cli_linux_x86_64",
+    downloaded_file_path = "android",
+    executable = True,
+    sha256 = "2aabb936c5e67d580ba164a9ee6c01e5142db55e2cd567b5c57a25d92b1b84cf",
+    urls = ["https://dl.google.com/android/cli/1.1.16919734/linux_x86_64/android"],
+)
+
+http_file(
+    name = "android_cli_linux_aarch64",
+    downloaded_file_path = "android",
+    executable = True,
+    sha256 = "f5ed787032549a7d3c5b0bcaf21e19c8b2539da8446b80c21a55b450c2ef92b0",
+    urls = ["https://dl.google.com/android/cli/1.1.16919734/linux_arm64/android"],
+)
+
+http_file(
+    name = "android_cli_darwin_aarch64",
+    downloaded_file_path = "android",
+    executable = True,
+    sha256 = "3a7992f7b56974cddadeaeac66b2282c097a41c7660b39ead21a1cc8cc195143",
+    urls = ["https://dl.google.com/android/cli/1.1.16919734/darwin_arm64/android"],
+)
+
+http_file(
+    name = "android_cli_windows_x86_64",
+    downloaded_file_path = "android.exe",
+    executable = True,
+    sha256 = "a236aa879f63ee7f2e4267047b2fcdc2fa09cd56024803e3844df67ff1789636",
+    urls = ["https://dl.google.com/android/cli/1.1.16919734/windows_x86_64/android.exe"],
 )

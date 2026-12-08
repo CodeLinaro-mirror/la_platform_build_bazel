@@ -50,6 +50,21 @@ py_test(
 )
 
 py_binary(
+    name = "update_sysimage_trunk",
+    srcs = ["update_sysimage_trunk.py"],
+    main = "update_sysimage_trunk.py",
+    visibility = ["//visibility:public"],
+)
+
+py_test(
+    name = "update_sysimage_trunk_test",
+    srcs = ["update_sysimage_trunk_test.py"],
+    deps = [
+        ":update_sysimage_trunk",
+    ],
+)
+
+py_binary(
     name = "update_repo_bazel",
     srcs = ["update_repo_bazel.py"],
     main = "update_repo_bazel.py",

@@ -1,0 +1,51 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+licenses(["notice"])
+
+# The instrumentation profile runtime (clang_rt.profile) for clang-cl.
+#
+# The Windows clang prebuilt ships no compiler-rt for the MSVC target, so
+# `bazel coverage` on Windows links this into every test through
+# --@bazel_tools//tools/cpp:link_extra_libs (see toplevel.bazelrc). It writes
+# raw profile version 10, the format clang-r614150 emits and its llvm-profdata
+# reads. Sources follow compiler-rt/lib/profile/CMakeLists.txt for WIN32.
+cc_library(
+    name = "profile",
+    srcs = [
+        "lib/profile/GCDAProfiling.c",
+        "lib/profile/InstrProfiling.c",
+        "lib/profile/InstrProfiling.h",
+        "lib/profile/InstrProfilingBuffer.c",
+        "lib/profile/InstrProfilingFile.c",
+        "lib/profile/InstrProfilingInternal.c",
+        "lib/profile/InstrProfilingInternal.h",
+        "lib/profile/InstrProfilingMerge.c",
+        "lib/profile/InstrProfilingMergeFile.c",
+        "lib/profile/InstrProfilingNameVar.c",
+        "lib/profile/InstrProfilingPlatformWindows.c",
+        "lib/profile/InstrProfilingPort.h",
+        "lib/profile/InstrProfilingRuntime.cpp",
+        "lib/profile/InstrProfilingUtil.c",
+        "lib/profile/InstrProfilingUtil.h",
+        "lib/profile/InstrProfilingValue.c",
+        "lib/profile/InstrProfilingVersionVar.c",
+        "lib/profile/InstrProfilingWriter.c",
+        "lib/profile/WindowsMMap.c",
+        "lib/profile/WindowsMMap.h",
+    ],
+    # Never instrument the runtime itself, even under a broad
+    # --instrumentation_filter such as ".*".
+    features = ["-coverage"],
+    includes = ["include"],
+    local_defines = ["COMPILER_RT_HAS_ATOMICS=1"],
+    # Like @bazel_tools//tools/cpp:link_extra_lib itself: def_parser is a
+    # cc_binary when built from source, and it links link_extra_libs too.
+    tags = ["__DONT_DEPEND_ON_DEF_PARSER__"],
+    target_compatible_with = ["@platforms//os:windows"],
+    textual_hdrs = [
+        "include/profile/InstrProfData.inc",
+        "include/profile/instr_prof_interface.h",
+    ],
+)

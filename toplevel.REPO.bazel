@@ -1,4 +1,9 @@
-"""The top-level REPO.bazel file."""
+"""Top-level REPO.bazel for emu-main-next (and emu-next-*) checkouts only.
+
+Symlinked to the workspace root by emu-main-next's manifest (default.xml),
+NOT used by studio-main (where platform/tools/base owns root Bazel files and
+build/bazel is listed in tools/base/bazel/toplevel.bazelignore).
+"""
 
 # DO NOT EDIT: The ignored directories are derived from external repositories.
 # To update, run:
@@ -9,27 +14,24 @@ ignore_directories([
     "build/bazel",
     "hardware/generic/goldfish",
     "hardware/google/*",
-    "prebuilts/android-emulator-build/*",
+    "prebuilts/android-emulator-build/common",
     "prebuilts/android/android-sdk",
     "prebuilts/clang/host/*",
     "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8",
-    "prebuilts/python/windows-x86",
-    "prebuilts/studio/jdk/jdk17/linux",
-    "prebuilts/studio/jdk/jdk17/mac-arm64/Contents/Home",
-    "prebuilts/studio/jdk/jdk17/win",
-    "third_party/adt-infra/goldfish_test",
+    "prebuilts/python/*",
+    "prebuilts/studio/jdk",
+    "third_party/adt-infra",
     "third_party/crashpad",
     "third_party/ffmpeg",
     "third_party/google-breakpad",
-    "third_party/keycodemapdb",
     "third_party/libslirp",
     "third_party/mesa3d",
     "third_party/meson",
     "third_party/pixman",
     "third_party/qemu",
-    "third_party/rust/*",
     "third_party/wayland",
     "third_party/webrtc",
-    "tools/analytics-library/protos/src/main/proto",
+    "tools/analytics-library",
     "tools/emulator",
+    "tools/vendor/google",
 ])

@@ -78,16 +78,16 @@ gcs_file = use_repo_rule("@rules_gcs//gcs:repo_rules.bzl", "gcs_file")
 
 test_seq_ext = use_extension("//deps/test_seq:extension.bzl", "test_seq_extension")
 test_seq_ext.linux(
-    sha256 = "6f2851933515181e3b37dbc9706d107ac0bbe9921ad6b5222138edf2adee5685",
-    url = "gs://emu-next-bazel/test_seq/test_seq_20261008_1057_RC00/test_seq_linux.zip",
+    sha256 = "1012d98b25a2933d0e85bc677dbca18efc726e36d9cab70666d424987d850a29",
+    url = "gs://emu-next-bazel/test_seq/test_seq_20261201_1357_RC00/test_seq_linux_x86_64.zip",
 )
 test_seq_ext.macos(
-    sha256 = "1b70a59a89ea120ce698c91796609fa4e1043b6af52b44a868cac59626ce36be",
-    url = "gs://emu-next-bazel/test_seq/test_seq_20261008_1057_RC00/test_seq_darwin_arm64.zip",
+    sha256 = "34452e7e0612d9ee3e736b970cdc41172d68759f2d2d123ac8cac8cd9821431e",
+    url = "gs://emu-next-bazel/test_seq/test_seq_20261201_1357_RC00/test_seq_darwin_arm64.zip",
 )
 test_seq_ext.windows(
-    sha256 = "3b828153fe3ce110bdce5e0b4708ac433ee2a95d18de2bb45ddfc12fbdb6d376",
-    url = "gs://emu-next-bazel/test_seq/test_seq_20261008_1057_RC00/test_seq_windows.zip",
+    sha256 = "1c76b0c7b1afc1e8f0d6fb75274b29694b4b47508553815f6da098ad8d5fd4c7",
+    url = "gs://emu-next-bazel/test_seq/test_seq_20261201_1357_RC00/test_seq_windows_x86_64.zip",
 )
 use_repo(test_seq_ext, "test_seq")
 
@@ -133,8 +133,8 @@ gcs_archive(
 gcs_archive(
     name = "android16k-x86_64-user",
     build_file_content = _generic_build,
-    sha256 = "456a0027d1e833daedf0a6edeface2c9ffcaad0e4a31c46bb1b7672d27de7b7f",
-    url = "gs://emu-next-bazel/ab/git_26Q2-emu-release/sdk_gphone16k_x86_64-user-cts/15982542/signed-x86_64-sdk-repo-linux-system-images-15982542.zip",
+    sha256 = "0357d6b2496d4a2295092abfa9cb31d0fe85f09d7a8a1b4c5414586cf004beb0",
+    url = "gs://emu-next-bazel/sys-img/dl.google.com/google_apis_playstore/x86_64-playstore-ps16k-37.0_r08.zip",
 )
 
 gcs_archive(
@@ -154,9 +154,29 @@ gcs_archive(
 gcs_archive(
     name = "sysimg-android-37-x86_64-user",
     build_file_content = _generic_build,
-    sha256 = "456a0027d1e833daedf0a6edeface2c9ffcaad0e4a31c46bb1b7672d27de7b7f",
-    url = "gs://emu-next-bazel/ab/git_26Q2-emu-release/sdk_gphone16k_x86_64-user-cts/15982542/signed-x86_64-sdk-repo-linux-system-images-15982542.zip",
+    sha256 = "0357d6b2496d4a2295092abfa9cb31d0fe85f09d7a8a1b4c5414586cf004beb0",
+    url = "gs://emu-next-bazel/sys-img/dl.google.com/google_apis_playstore/x86_64-playstore-ps16k-37.0_r08.zip",
 )
+
+# Trunk-release system images (keep BEGIN/END markers intact for
+# build/bazel/utils/update_sysimage_trunk.py).
+# BEGIN sysimg-trunk-release-arm64
+gcs_archive(
+    name = "sysimg-trunk-release-arm64",
+    build_file_content = _generic_build,
+    sha256 = "326f3d170e6eb22889b956c2c2ac2846d7f148320bd638456754203a9bc440fa",
+    url = "gs://emu-next-bazel/ab/git_trunk-release/sdk_gphone16k_arm64-userdebug/17095691/sdk-repo-linux-system-images-17095691.zip",
+)
+# END sysimg-trunk-release-arm64
+
+# BEGIN sysimg-trunk-release-x86_64
+gcs_archive(
+    name = "sysimg-trunk-release-x86_64",
+    build_file_content = _generic_build,
+    sha256 = "d2f82be2fa861cdb9abcc17bc0b61a5cdeee912f70b89ac77a2ab57e14b187d7",
+    url = "gs://emu-next-bazel/ab/git_trunk-release/sdk_gphone16k_x86_64-userdebug/17095691/sdk-repo-linux-system-images-17095691.zip",
+)
+# END sysimg-trunk-release-x86_64
 
 gcs_archive(
     name = "build-tools-linux",
@@ -172,11 +192,20 @@ gcs_archive(
     url = "gs://emu-next-bazel/ab/aosp-sdk-release/sdk_mac/13278306/sdk-repo-darwin-build-tools-13278306.zip",
 )
 
-# API 24-37 system images and API 29-37 CTS / CTS-Verifier archives from the compact catalog
+# API 24-37 system images and CTS, and API 29-37 CTS-Verifier archives from the compact catalog
 # in build/bazel/extensions/android_repos.bzl.
 multisource_repo = use_extension("@goldfish_build//extensions:multisource_repo.bzl", "multisource_repo")
 use_repo(
     multisource_repo,
+    "cts-android-24-arm64",
+    "cts-android-24-x86-64",
+    "cts-android-25-arm64",
+    "cts-android-25-x86-64",
+    "cts-android-26-arm64",
+    "cts-android-26-x86-64",
+    "cts-android-27-arm64",
+    "cts-android-28-arm64",
+    "cts-android-28-x86-64",
     "cts-android-29-arm64",
     "cts-android-29-x86-64",
     "cts-android-30-arm64",
@@ -224,22 +253,40 @@ use_repo(
     "sysimg-android-26-x86_64",
     "sysimg-android-27-arm64-v8a",
     "sysimg-android-28-arm64-v8a",
+    "sysimg-android-28-playstore-arm64-v8a",
+    "sysimg-android-28-playstore-x86_64",
     "sysimg-android-28-x86_64",
     "sysimg-android-29-arm64-v8a",
+    "sysimg-android-29-playstore-arm64-v8a",
+    "sysimg-android-29-playstore-x86_64",
     "sysimg-android-29-x86_64",
     "sysimg-android-30-arm64-v8a",
+    "sysimg-android-30-playstore-arm64-v8a",
+    "sysimg-android-30-playstore-x86_64",
     "sysimg-android-30-x86_64",
     "sysimg-android-31-arm64-v8a",
+    "sysimg-android-31-playstore-arm64-v8a",
+    "sysimg-android-31-playstore-x86_64",
     "sysimg-android-31-x86_64",
     "sysimg-android-32-arm64-v8a",
+    "sysimg-android-32-playstore-arm64-v8a",
+    "sysimg-android-32-playstore-x86_64",
     "sysimg-android-32-x86_64",
     "sysimg-android-33-arm64-v8a",
+    "sysimg-android-33-playstore-arm64-v8a",
+    "sysimg-android-33-playstore-x86_64",
     "sysimg-android-33-x86_64",
     "sysimg-android-34-arm64-v8a",
+    "sysimg-android-34-playstore-arm64-v8a",
+    "sysimg-android-34-playstore-x86_64",
     "sysimg-android-34-x86_64",
     "sysimg-android-35-arm64-v8a",
+    "sysimg-android-35-playstore-arm64-v8a",
+    "sysimg-android-35-playstore-x86_64",
     "sysimg-android-35-x86_64",
     "sysimg-android-36-arm64-v8a",
+    "sysimg-android-36-playstore-arm64-v8a",
+    "sysimg-android-36-playstore-x86_64",
     "sysimg-android-36-x86_64",
 )
 
@@ -355,6 +402,23 @@ gcs_archive(
     build_file_content = _generic_build,
     sha256 = "b9d44a3a568c038320fad22c4613aba1a3dfea6709666aa3c2405e92cafc21b0",
     url = "gs://emu-next-bazel/ab/git_26Q2-sts-release/test_suites_x86_64/15499126/android-sts.zip",
+)
+
+# Pinned emulators for @goldfish_test//xts/legacy. Update the URL and sha256 together.
+#
+# Public stable emulator from the SDK manager (classic engine), mirrored from
+# https://dl.google.com/android/repository/emulator-linux_x64-16970787.zip (37.3.10).
+gcs_file(
+    name = "emulator-stable-linux-x64",
+    sha256 = "a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26",
+    url = "gs://emu-next-bazel/emulator/dl.google.com/emulator-linux_x64-16970787.zip",
+)
+
+# Android Build branch git_emu-main-next, target emulator_linux_x64.
+gcs_file(
+    name = "emu-main-next-linux-x64",
+    sha256 = "2fa62969b1f49286d02066b500004cd53d6d4bf5587f7e48c42bcb2e513b19ad",
+    url = "gs://emu-next-bazel/ab/git_emu-main-next/emulator_linux_x64/17074198/sdk-repo-linux-emulator-17074198.zip",
 )
 
 gcs_file(

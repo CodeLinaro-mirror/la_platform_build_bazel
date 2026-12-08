@@ -72,6 +72,7 @@ cc_features(
         "-fuse-ld=lld",
         "-rtlib=compiler-rt",
         "-Wno-unused-command-line-argument",
+        "-Wl,-z,relro,-z,now",
         "-Wl,--as-needed",
         "-lm",
         "-ldl",
@@ -162,6 +163,7 @@ cc_features(
         "--gcc-toolchain=external/goldfish_build++http_archive+arm_sysroot",
         "-fuse-ld=lld",
         "-Wno-unused-command-line-argument",
+        "-Wl,-z,relro,-z,now",
         # In-process ThinLTO on rust_shared_library lowers AArch64 outline
         # atomics (__aarch64_*) after archive scanning, resolving against
         # Rust's libcompiler_builtins.a.
