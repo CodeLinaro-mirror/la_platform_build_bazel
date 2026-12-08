@@ -225,14 +225,13 @@ You can target a specific API level (`29..37`) in two ways:
   - Internally rewritten to GCS mirror via `downloader.cfg`. Fully functional in
     AOSP builds.
 - **Xcode Command Line Tools**:
-  - `hermetic-xcode/xcode_command_line_tools-16.2-202505191216.zip`
+  - `hermetic-xcode/xcode_clt-26.4.1.0.1775747724-macos_sdk-26.4.tar.zst`
   - **AOSP Status**: Users rely on host tools or provide their own.
-- **MSVC & Windows SDK**:
-  - `hermetic-msvc/msvc_tools_14_50_35717_202601231558.zip`
-  - `hermetic-msvc/windows_11_sdk_10.0.22621.0_202506021733.zip`
-  - **AOSP Status**: Users create their own packages using
-    [create_hermetic_packages.py](utils/create_hermetic_packages.py). See
-    [utils/README.md](utils/README.md) for details.
+- **MSVC, Windows SDK & ADK DismApi**:
+  - `hermetic-msvc/msvc_tools_14.50.35717_202612042228.tar.zst`
+  - `hermetic-msvc/windows_sdk_10.0.26100.18.tar.zst`
+  - `hermetic-msvc/windows_adk_dismapi_10.1.26100.9457.tar.zst`
+  - **AOSP Status**: Users rely on host tools or provide their own.
 
 #### 2. System Images & xTS Suites for Testing
 
@@ -250,22 +249,18 @@ You can target a specific API level (`29..37`) in two ways:
 
 These scripts are located in [utils/](utils/).
 
-### [create_hermetic_packages.py](utils/create_hermetic_packages.py)
+### [update_hermetic_xcode.sh](utils/update_hermetic_xcode.sh) and [update_hermetic_msvc.sh](utils/update_hermetic_msvc.sh)
 
-Creates and uploads hermetic toolchain packages (MSVC, Windows SDK) to GCS.
+Build hermetic `.tar.zst` toolchain packages (`xcode_tools`, `vctools`, `windows_sdk`, `dism_adk`) using `xcode-prep` and `vs-prep`, upload them to GCS, and update `extensions/toolchain.bzl`. (Internal Google use only).
 
 **Usage:**
 
+Edit the constants at the top of the script and run it with no arguments:
+
 ```bash
-python utils/create_hermetic_packages.py {msvc|sdk} [options]
+./build/bazel/utils/update_hermetic_xcode.sh
+./build/bazel/utils/update_hermetic_msvc.sh
 ```
-
-**Common Options:**
-
-- `--upload`: Upload the resulting zip file to GCS.
-- `--gcs-bucket <bucket>`: Override the default bucket.
-- `--update-bzl`: Automatically update `extensions/toolchain.bzl` with the new
-  URL and SHA256.
 
 ### [update_sysimage.py](utils/update_sysimage.py)
 

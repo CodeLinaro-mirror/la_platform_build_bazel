@@ -2,67 +2,57 @@
 
 This directory contains utility scripts for managing the Bazel build environment.
 
-## `create_hermetic_packages.py`
+## `update_hermetic_xcode.sh`
 
-This script creates hermetic zip packages for the Microsoft Visual C++ (MSVC) toolchain and the Windows SDK. These packages are uploaded to Google Cloud Storage (GCS) and used by Bazel to ensure reproducible builds on Windows.
+This script builds `//experimental/users/zachyu/xcode-prep:xcode-prep` from google3 head, repacks an Xcode Command Line Tools DMG and macOS SDK into a `.tar.zst` archive, uploads it to GCS, and updates `xcode_tools` in `extensions/toolchain.bzl`.
+
+**Note: This script is for internal Google use only.**
 
 ### Requirements
 
-*   **OS:** Windows (required for creating packages and listing available versions). The script queries the Windows Registry and uses `vswhere.exe`.
-*   **Python 3**
-*   **Visual Studio:** Installed with C++ Desktop Development workload (for `msvc` command).
-*   **Google Cloud SDK (`gcloud storage`):** Required if using the `--upload` or `--update-bzl` flags.
+*   **Google3 head access:** `/google/src/head/depot/google3` and `blaze` (for building `xcode-prep`).
+*   **Google Cloud SDK (`gcloud storage`):** Required to upload the archive to GCS.
+*   **Xcode CLT DMG:** Default points to `/google/data/rw/teams/xcode/...`. Files under `/google/` are copied to local temp disk before running `xcode-prep`.
 
 ### Usage
 
-The script has two main commands: `msvc` and `sdk`. It is recommended to run it directly with Python to ensure that the `extensions/toolchain.bzl` file is correctly updated in your local workspace.
-
-#### Running via Python (Recommended)
+The script takes no arguments. Edit the constants at the top of `utils/update_hermetic_xcode.sh` (`XCODE_DMG`, `MACOS_SDK_VERSION`, `XCODE_PREP_FLAGS`, `GCS_PATH`) before running:
 
 ```bash
-python utils/create_hermetic_packages.py msvc --update-bzl
+./build/bazel/utils/update_hermetic_xcode.sh
 ```
 
-#### Running via Bazel
+To inspect available macOS SDK versions inside a DMG, run `xcode-prep --list_sdks <clt.dmg>`. If the archive's SHA-256 already matches `extensions/toolchain.bzl`, the script skips uploading; if the destination GCS object already exists, it aborts without overwriting.
 
-While you can run it via Bazel, you must use `--` to separate Bazel arguments from script arguments:
+## `update_hermetic_msvc.sh`
+
+This script builds `//experimental/users/zachyu/vs-prep:vs-prep` from google3 head, downloads and repacks MSVC, Windows SDK, and ADK DismApi into `.tar.zst` archives (plus `.pkginfo` sidecars), uploads them to GCS, and updates `vctools`, `windows_sdk`, and `dism_adk` in `extensions/toolchain.bzl`.
+
+**Note: This script is for internal Google use only.**
+
+### Requirements
+
+*   **OS:** Runs on Linux (no Windows host or Visual Studio install required).
+*   **Google3 head access:** `/google/src/head/depot/google3` and `blaze` (for building `vs-prep`).
+*   **Google Cloud SDK (`gcloud storage`):** Required to upload archives and `.pkginfo` sidecars to GCS.
+
+### Usage
+
+The script takes no arguments. Edit the constants at the top of `utils/update_hermetic_msvc.sh` (`VS_CHANNEL`, `HOST_ARCHS`, `TARGET_ARCHS`, `MSVC_VERSION`, `MSVC_COMPONENTS`, `WINDOWS_SDK_VERSION`, `WINDOWS_SDK_COMPONENTS`, `ADK_URL`, `ADK_VERSION`, `GCS_PATH`) before running:
 
 ```bash
-bazel run //utils:create_hermetic_packages -- msvc --update-bzl
+./build/bazel/utils/update_hermetic_msvc.sh
 ```
 
-#### Common Arguments
-
-*   `--upload`: Upload the resulting zip file to GCS.
-*   `--update-bzl`: Automatically update `extensions/toolchain.bzl` with the new URL and SHA256 hash. This **implies** `--upload`.
-    *   `msvc` updates the `vctools` target.
-    *   `sdk` updates the `windows_sdk` target.
-*   `--gcs-bucket <url>`: Specify a custom GCS bucket (default: `gs://emu-next-bazel/hermetic-msvc`). Can also be set via the `AEMU_BUILD_GCS_BUCKET` environment variable.
-*   `-o, --output-dir <dir>`: Directory to save the zip file (default: current directory).
-*   `-v, --verbose`: Enable verbose logging.
-
-#### Creating an MSVC Package
+To inspect available versions in a Visual Studio channel or ADK bundle, run:
 
 ```bash
-# Create package for the latest MSVC version, upload, and update Bazel config
-python utils/create_hermetic_packages.py msvc --update-bzl
-
-# List available MSVC versions
-python utils/create_hermetic_packages.py msvc --list-versions
-
-# Package a specific version
-python utils/create_hermetic_packages.py msvc --version 14.38.33130 --update-bzl
+vs-prep msvc --channel 18 --list
+vs-prep sdk --channel 18 --list
+vs-prep adk --adk-url 'https://go.microsoft.com/fwlink/?linkid=2289980' --list
 ```
 
-#### Creating a Windows SDK Package
-
-```bash
-# Create package for the latest Windows SDK, upload, and update Bazel config
-python utils/create_hermetic_packages.py sdk --update-bzl
-
-# List available SDK versions
-python utils/create_hermetic_packages.py sdk --list-versions
-```
+Review the diff in `extensions/toolchain.bzl` and commit the updated URLs and SHA-256 digests. Any package whose SHA-256 already matches `extensions/toolchain.bzl` is skipped, and any existing destination GCS object causes the script to abort without overwriting.
 
 ## `update_sysimage.py`
 
@@ -106,12 +96,6 @@ python utils/update_sysimage_trunk.py -b 17072455
 *   `-f, --force`: Force upload even if the file exists on GCS.
 *   `-n, --dry-run`: Show diff without uploading or modifying `MODULE.bazel`.
 *   `-v, --verbose`: Enable verbose logging.
-
-### Workflow for MSVC/SDK
-
-1.  Run the script on a Windows machine that has the desired Visual Studio / SDK version installed.
-2.  Use `--upload` and `--update-bzl` to streamline the process.
-3.  Commit the changes to `extensions/toolchain.bzl`.
 
 ## `update_repo_bazel.py`
 

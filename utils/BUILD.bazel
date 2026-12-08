@@ -13,13 +13,6 @@ py_binary(
 )
 
 py_binary(
-    name = "create_hermetic_packages",
-    srcs = ["create_hermetic_packages.py"],
-    main = "create_hermetic_packages.py",
-    visibility = ["//visibility:public"],
-)
-
-py_binary(
     name = "cred_helper",
     srcs = ["cred_helper.py"],
     main = "cred_helper.py",
