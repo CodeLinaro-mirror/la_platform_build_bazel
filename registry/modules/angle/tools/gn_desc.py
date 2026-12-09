@@ -38,6 +38,7 @@ import argparse
 import base64
 import io
 import os
+import plistlib
 import re
 import subprocess
 import sys
@@ -179,6 +180,53 @@ class Deps:
 SCRIPT_EXECUTABLE = "--script-executable=" + sys.executable
 
 
+def prepare_cross_os_stubs(angle_root, args_text):
+    """Creates minimal metadata stubs when describing non-Linux targets on Linux.
+
+    Nothing is compiled during `gn gen` / `gn desc`, so only the version plist
+    files that Chromium's GN SDK probe reads are needed for macOS.
+    """
+    match = re.search(r'^\s*target_os\s*=\s*"([^"]+)"', args_text, re.MULTILINE)
+    target_os = match.group(1) if match else "linux"
+    if target_os == "mac" and sys.platform != "darwin":
+        xcode_dir = os.path.join(angle_root, "build", "mac_files", "xcode_binaries")
+        version_plist = os.path.join(xcode_dir, "Contents", "version.plist")
+        if not os.path.isfile(version_plist):
+            os.makedirs(os.path.dirname(version_plist), exist_ok=True)
+            with open(version_plist, "wb") as f:
+                plistlib.dump(
+                    {
+                        "CFBundleShortVersionString": "26.5",
+                        "ProductBuildVersion": "25F70",
+                    },
+                    f,
+                )
+        sys_ver_plist = os.path.join(
+            xcode_dir,
+            "Contents",
+            "Developer",
+            "Platforms",
+            "MacOSX.platform",
+            "Developer",
+            "SDKs",
+            "MacOSX.sdk",
+            "System",
+            "Library",
+            "CoreServices",
+            "SystemVersion.plist",
+        )
+        if not os.path.isfile(sys_ver_plist):
+            os.makedirs(os.path.dirname(sys_ver_plist), exist_ok=True)
+            with open(sys_ver_plist, "wb") as f:
+                plistlib.dump(
+                    {
+                        "ProductVersion": "26.5",
+                        "ProductBuildVersion": "25F70",
+                    },
+                    f,
+                )
+
+
 def gn_gen(deps, gn, out_dir, limit):
     """Runs `gn gen`, fetching each file it cannot find, until it succeeds."""
     command = [gn, "gen", out_dir, SCRIPT_EXECUTABLE]
@@ -227,9 +275,11 @@ def main():
 
     out_dir = os.path.join(deps.root, args.gn_out)
     os.makedirs(out_dir, exist_ok=True)
-    with open(args.args) as src, \
-            open(os.path.join(out_dir, "args.gn"), "w") as dst:
-        dst.write(src.read())
+    with open(args.args) as src:
+        args_text = src.read()
+    prepare_cross_os_stubs(deps.root, args_text)
+    with open(os.path.join(out_dir, "args.gn"), "w") as dst:
+        dst.write(args_text)
     gn_gen(deps, gn, args.gn_out, args.max_files)
 
     desc = subprocess.run([gn, "desc", args.gn_out, "//*", "--format=json",
@@ -237,6 +287,9 @@ def main():
                           cwd=deps.root, capture_output=True, text=True)
     if desc.returncode != 0:
         sys.exit("gn desc failed:\n" + desc.stdout + desc.stderr)
+    if not desc.stdout.lstrip().startswith("{"):
+        sys.exit("gn desc printed unexpected output before JSON:\n"
+                 + desc.stdout[:500])
     with open(args.out, "w") as f:
         f.write(desc.stdout)
     print("wrote %s" % args.out)
