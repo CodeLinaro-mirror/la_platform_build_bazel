@@ -15,26 +15,33 @@ cc_binary(
     linkshared = True,
     visibility = ["//llvm:__pkg__"],
     deps = [
-        "//llvm:AllTargetsAsmParsers",
-        "//llvm:AllTargetsCodeGens",
-        "//llvm:AllTargetsDisassemblers",
         "//llvm:Analysis",
         "//llvm:BitWriter",
         "//llvm:Core",
-        "//llvm:Coroutines",
         "//llvm:ExecutionEngine",
         "//llvm:InstCombine",
-        "//llvm:LTO",
         "//llvm:MCDisassembler",
         "//llvm:MCJIT",
-        "//llvm:OrcJIT",
         "//llvm:Passes",
         "//llvm:Scalar",
         "//llvm:Support",
         "//llvm:Target",
         "//llvm:TargetParser",
         "//llvm:TransformUtils",
-    ],
+    ] + select({
+        "@platforms//cpu:arm64": [
+            "//llvm:AArch64CodeGen",
+            "//llvm:AArch64Disassembler",
+        ],
+        "@platforms//cpu:x86_64": [
+            "//llvm:X86CodeGen",
+            "//llvm:X86Disassembler",
+        ],
+        "//conditions:default": [
+            "//llvm:AllTargetsCodeGens",
+            "//llvm:AllTargetsDisassemblers",
+        ],
+    }),
 )
 
 cc_opt_alias(

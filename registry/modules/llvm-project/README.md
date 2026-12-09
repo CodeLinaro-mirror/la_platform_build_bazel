@@ -5,7 +5,8 @@ Configured from upstream `llvm/llvm-project` `llvmorg-21.1.8` (`https://github.c
 ## Custom Overlays (`21.1.8.aemu/overlay/`)
 
 - **`MODULE.bazel` & `vars.bzl`**: Declares `llvm-project` `21.1.8.aemu` and sets `LLVM_VERSION_MAJOR = 21`, `LLVM_VERSION_MINOR = 1`, `LLVM_VERSION_PATCH = 8`.
-- **`BUILD.bazel`**: Defines `//:libLLVM.so` (`linkshared = True`, `soname = libLLVM.so`, `-Wl,-Bsymbolic`, `-Wl,-Bsymbolic-functions`, `-Wl,-z,nodelete`, and a `LLVM_AEMU_21.1` symbol version script to isolate symbols from any host `libLLVM.so` loaded in the same process) and exposes `@llvm-project//:llvm` via `cc_opt_alias` (wrapping `//llvm:llvm_shared` in `compilation_mode = "opt"`).
+- **`BUILD.bazel`**: Defines `//:libLLVM.so` (`linkshared = True`, `soname = libLLVM.so`, `-Wl,-Bsymbolic`, `-Wl,-Bsymbolic-functions`, `-Wl,-z,nodelete`, and a `LLVM_AEMU_21.1` symbol version script restricting exports to Mesa's needed LLVM symbols with `local: *;` to isolate from any host `libLLVM.so` and allow `--gc-sections` dead-stripping), selects only the host-architecture CodeGen/Disassembler backend (`X86` on `x86_64`, `AArch64` on `arm64`), and exposes `@llvm-project//:llvm` via `cc_opt_alias` (wrapping `//llvm:llvm_shared` in `compilation_mode = "opt"`).
+- **`llvm/libllvm_exports.bzl`**: Maintains the explicit `LLVM_AEMU_21.1` export allowlist used to generate `//llvm:llvm_version_script`.
 - **`llvm/targets.bzl`**:
   - Restricts `llvm_targets` to `["X86"]` for `linux-x86_64` software rasterization instead of compiling all backend architectures.
   - Wraps `cc_library` with `alwayslink = True` so all LLVM component object files are included when linking the shared `//:libLLVM.so`.

@@ -4,6 +4,7 @@
 
 load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
 load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@rules_python//python:defs.bzl", "py_binary")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//mlir:tblgen.bzl", "gentbl_cc_library", "gentbl_filegroup", "td_library")
@@ -11,6 +12,7 @@ load(":binary_alias.bzl", "binary_alias")
 load(":config.bzl", "llvm_config_defines")
 load(":driver.bzl", "generate_driver_selects", "generate_driver_tools_def", "llvm_driver_cc_binary", "select_driver_tools")
 load(":enum_targets_gen.bzl", "enum_targets_gen")
+load(":libllvm_exports.bzl", "LLVM_AARCH64_EXPORTS", "LLVM_COMMON_EXPORTS", "LLVM_X86_EXPORTS")
 load(":targets.bzl", "cc_binary", "cc_library", "cc_opt_alias", "llvm_targets", "raw_cc_library")
 
 package(
@@ -5706,10 +5708,33 @@ raw_cc_library(
     ],
 )
 
-genrule(
+write_file(
     name = "llvm_version_script",
-    outs = ["llvm_version_script.lds"],
-    cmd = "printf 'LLVM_AEMU_21.1 {\\n  global: *;\\n};\\n' > $@",
+    out = "llvm_version_script.lds",
+    content = [
+        "LLVM_AEMU_21.1 {",
+        "  global:",
+    ] + [
+        "    {};".format(sym)
+        for sym in LLVM_COMMON_EXPORTS
+    ] + select({
+        "@platforms//cpu:arm64": [
+            "    {};".format(sym)
+            for sym in LLVM_AARCH64_EXPORTS
+        ],
+        "@platforms//cpu:x86_64": [
+            "    {};".format(sym)
+            for sym in LLVM_X86_EXPORTS
+        ],
+        "//conditions:default": [
+            "    {};".format(sym)
+            for sym in LLVM_X86_EXPORTS + LLVM_AARCH64_EXPORTS
+        ],
+    }) + [
+        "  local:",
+        "    *;",
+        "};",
+    ],
 )
 
 cc_opt_alias(
