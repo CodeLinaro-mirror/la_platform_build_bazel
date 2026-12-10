@@ -1,7 +1,7 @@
 # angle (`8127.20261125`)
 
-ANGLE's `libEGL.so` and `libGLESv2.so` for Linux x64, built from source:
-OpenGL ES on top of Vulkan (the host GPU's driver or lavapipe). b/587428176.
+ANGLE's `libEGL` and `libGLESv2` shared libraries built from source: OpenGL ES
+on top of Vulkan (the host GPU's driver or lavapipe). b/587428176.
 
 - **Source**: ANGLE (`https://chromium.googlesource.com/angle/angle`), branch
   `chromium/8127` (Chrome 158), commit
@@ -10,43 +10,50 @@ OpenGL ES on top of Vulkan (the host GPU's driver or lavapipe). b/587428176.
   because Gitiles archives are not byte-stable.
 - **Version**: `<Chrome branch>.<date of the commit>`. ANGLE itself reports
   `2.1.29279 git hash: 5325970247c1`.
-- **Platforms**: `@platforms//os:linux` and `@platforms//cpu:x86_64` only. The
-  build file describes one GN configuration; on other platforms its targets
-  are incompatible, so Bazel skips them.
+- **Platforms**: Linux x64 (`@goldfish_build//platforms:is_linux_x64`) and
+  macOS (`@platforms//os:macos`). On other platforms its targets are
+  incompatible, so Bazel skips them.
 
 ## What is built
 
 ANGLE builds with GN, not Bazel. `overlay/BUILD.bazel` is generated from what
-GN reports (`gn desc`) for the configuration in
-[`tools/args.linux_x64.gn`](tools/args.linux_x64.gn): release, Vulkan back end
-only, offscreen display (pbuffer surfaces; no X11, no Wayland), share-context
-lock on, no desktop GL or OpenCL front end, no tests.
+GN reports (`gn desc`) for the configurations in
+[`tools/args.linux_x64.gn`](tools/args.linux_x64.gn) (Linux x64 release,
+Vulkan back end only, offscreen display, no X11 or Wayland) and
+[`tools/args.mac_arm64.gn`](tools/args.mac_arm64.gn) (macOS release, Vulkan
+back end only, native `DisplayVkMac` with `VK_EXT_metal_surface`, no Metal or
+CGL; `mac_x64` produces the same ANGLE target graph): share-context lock on,
+no desktop GL or OpenCL front end, no tests.
 
-- `@angle//:libEGL.so` and `@angle//:libGLESv2.so`, also reachable as
-  `@angle//:libEGL` and `@angle//:libGLESv2`. `libEGL.so` loads
-  `libGLESv2.so` from its own directory, so ship them together:
-  `@angle//:gles_drivers` is both.
+- `@angle//:libEGL.so` / `@angle//:libGLESv2.so` on Linux x64 and
+  `@angle//:libEGL.dylib` / `@angle//:libGLESv2.dylib` on macOS, also
+  reachable as `@angle//:libEGL` and `@angle//:libGLESv2`. `libEGL` loads
+  `libGLESv2` from its own directory, so ship them together:
+  `@angle//:gles_drivers` selects both for the target OS.
 - They export the symbols of ANGLE's own `.def` files
   (`src/libEGL/libEGL_autogen.def`, `src/libGLESv2/libGLESv2_autogen.def`)
   and nothing else, through `cc_exported_shared_library` of
   `@goldfish_build//rules:symbol_exports.bzl`.
-- The Vulkan loader is not linked in. ANGLE opens `libvulkan.so`, then
-  `libvulkan.so.1`, by name at run time: the dynamic linker looks in
-  `LD_LIBRARY_PATH`, then in the libraries' own directory (their run path is
-  `$ORIGIN`), then in the system's directories.
+- The Vulkan loader is not linked in. On Linux, ANGLE opens `libvulkan.so` /
+  `libvulkan.so.1` through the library search path (run path `$ORIGIN`). On
+  macOS, `angle_use_custom_libvulkan = true` makes ANGLE open
+  `libvulkan.dylib` from its own directory (`SearchType::ModuleDir`, plus run
+  path `@loader_path`).
 
 ## Overlay
 
 `tools/gn_to_bazel.py` writes everything in `<version>/overlay/`; of
 `MODULE.bazel` it writes the lines between the two markers.
 
-- `BUILD.bazel`: one rule per GN target, with the sources, defines and
-  dependencies GN reports. Of GN's compiler flags only the ones that select
-  the language or the instruction set, or change what the code means, are
-  kept (`KEPT_CFLAGS*` in the script); warnings are off (`-w`). Chromium's
-  own C++ library is not used: the code builds with the toolchain's.
-- `gen/angle/angle_commit.h`, `gen/angle/ANGLEShaderProgramVersion.h`: the
-  outputs of two GN actions that run Python (and git) at build time.
+- `BUILD.bazel`: one rule per GN target (plus non-ARC `objc_library` helpers
+  for ANGLE's macOS `.mm` sources), merging per-platform differences with
+  `select()`. Of GN's compiler flags only the ones that select the language or
+  the instruction set, or change what the code means, are kept (`KEPT_CFLAGS*`
+  in the script); warnings are off (`-w`). Chromium's own C++ library is not
+  used: the code builds with the toolchain's.
+- `gen/angle/angle_commit.h`,
+  `gen/<platform>/angle/ANGLEShaderProgramVersion.h`: the outputs of two GN
+  actions that run Python (and git) at build time.
 - `third_party/vulkan_memory_allocator/vma.cpp`: compiles the implementation
   of the `vulkan_memory_allocator` module's header with ANGLE's settings.
 
@@ -91,14 +98,19 @@ No ANGLE checkout, depot_tools or compiler.
    POSITION=$(git --git-dir=/tmp/angle.git rev-list --count $COMMIT)
    ```
 
-2. Get the source and let GN describe it:
+2. Get the source and let GN describe each platform (runs on Linux x64;
+   `gn_desc.py` creates minimal Xcode version plists for macOS):
 
    ```sh
    curl -L -o /tmp/angle.tar.gz \
        https://github.com/google/angle/archive/$COMMIT.tar.gz
    tar -xzf /tmp/angle.tar.gz -C /tmp
    tools/gn_desc.py --angle-root /tmp/angle-$COMMIT \
-       --args tools/args.linux_x64.gn --out /tmp/angle_desc.json
+       --args tools/args.linux_x64.gn --gn-out out/linux_x64 \
+       --out /tmp/angle_desc_linux_x64.json
+   tools/gn_desc.py --angle-root /tmp/angle-$COMMIT \
+       --args tools/args.mac_arm64.gn --gn-out out/macos \
+       --out /tmp/angle_desc_macos.json
    ```
 
 3. Copy the previous version directory to the new version, without its
@@ -112,7 +124,9 @@ No ANGLE checkout, depot_tools or compiler.
    `overlay` hashes in `source.json`:
 
    ```sh
-   tools/gn_to_bazel.py --desc /tmp/angle_desc.json \
+   tools/gn_to_bazel.py \
+       --platform linux_x64=/tmp/angle_desc_linux_x64.json=//out/linux_x64 \
+       --platform macos=/tmp/angle_desc_macos.json=//out/macos \
        --angle-root /tmp/angle-$COMMIT \
        --commit $COMMIT --commit-date "$DATE" --commit-position $POSITION \
        --out <version>/overlay \
