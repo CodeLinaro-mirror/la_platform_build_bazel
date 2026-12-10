@@ -17,8 +17,11 @@ load(
     "cc_tool",
     "cc_toolchain_import",
 )
+load("@goldfish_build//toolchains/cc/linux_clang:libcxx.bzl", "libcxx_from_source")
 
 package(default_visibility = ["@toolchain_hub//:__subpackages__"])
+
+exports_files(["clang_source_info.md"])
 
 filegroup(
     name = "llvm_cov",
@@ -103,6 +106,33 @@ cc_toolchain_import(
         ":lib/x86_64-unknown-linux-gnu/libc++abi.a",
     ],
     support_files = glob(["include/c++/v1/**"]),
+    visibility = ["//visibility:public"],
+)
+
+# libc++ and libc++abi with ThreadSanitizer instrumentation. TSAN does not see
+# the synchronization inside the prebuilt libraries and reports data races
+# that are not there, e.g. on the state shared by std::promise and std::future.
+libcxx_from_source(
+    name = "libcxx_tsan",
+    hdrs = "@llvm_runtimes_src//:hdrs",
+    archiver = ":archiver",
+    clang = ":clang",
+    copts = [
+        "-fsanitize=thread",
+        "-fno-omit-frame-pointer",
+        "-gline-tables-only",
+    ],
+    libcxx_srcs = ["@llvm_runtimes_src//:libcxx_srcs"],
+    libcxxabi_srcs = ["@llvm_runtimes_src//:libcxxabi_srcs"],
+    libunwind = ":lib/x86_64-unknown-linux-gnu/libunwind.a",
+    linkopts = ["-fsanitize=thread"],
+    sysroot = "@gcc_lib//:sysroot",
+    toolchain_imports = [
+        ":libcxx",
+        ":compiler_rt",
+        "@gcc_lib//:start_libs",
+        "@gcc_lib//:libs",
+    ],
     visibility = ["//visibility:public"],
 )
 

@@ -25,6 +25,7 @@ py_test(
     data = [
         ":tool_versions.json",
         "//bzlmod:toolchain.MODULE.bazel",
+        "//extensions:toolchain.bzl",
     ],
     deps = ["@rules_python//python/runfiles"],
 )

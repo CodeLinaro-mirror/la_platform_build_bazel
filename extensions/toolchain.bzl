@@ -3,10 +3,20 @@
 load("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")
 load("@rules_gcs//gcs:repo_rules.bzl", "gcs_archive")
 load("//rules:overlay_repository.bzl", "overlay_repository")
-load("//toolchains/cc:repository_rules.bzl", "msvc_tools_repository", "windows_sdk_repository", "xcode_tools_repository")
+load("//toolchains/cc:repository_rules.bzl", "llvm_runtimes_source_repository", "msvc_tools_repository", "windows_sdk_repository", "xcode_tools_repository")
 
 _BAZEL_WINDOWS_URL = "https://releases.bazel.build/9.3.2/release/bazel-9.3.2-windows-x86_64.exe"
 _BAZEL_WINDOWS_SHA256 = "f395acbf1e6ffa714ef2da9e65403b0633f7cab8db2df90fe3a1ac89bab6ba2e"
+
+# The LLVM revision each clang prebuilt is built from ("Base revision" in its
+# clang_source_info.md) and the sha256 of the GitHub source archive of that
+# revision. TSAN builds compile libc++ from these sources.
+_LLVM_SOURCES = {
+    "clang-r614150": {
+        "commit": "2cf353b5e8560723409f3f9164bddec76f499963",
+        "sha256": "788f12a7f8a8b61e585db8dfc4f113c7838814d5c4f4b73b1e8ac27091800f93",
+    },
+}
 
 def _windows_test_tools_repo_impl(repo_ctx):
     """Ensures tw.exe and xml.exe exist in @bazel_tools//tools/test for remote Windows test execution."""
@@ -73,6 +83,19 @@ def _toolchain_impl(ctx):
             name = "clang_win_x64",
             build_file = "//toolchains/cc/windows_clang:clang.BUILD",
             path = "{}/windows-x86/{}".format(clang_tag.root_path, tool_versions["clang"]),
+        )
+
+        llvm_runtimes_source_repository(
+            name = "llvm_runtimes_src",
+            build_file = "//toolchains/cc/linux_clang:llvm_runtimes_src.BUILD",
+            clang_source_info = "@clang_linux_x64//:clang_source_info.md",
+            clang_version = tool_versions["clang"],
+            paths = [
+                "libc",
+                "libcxx/src",
+                "libcxxabi/src",
+            ],
+            **_LLVM_SOURCES.get(tool_versions["clang"], {})
         )
 
         overlay_repository(

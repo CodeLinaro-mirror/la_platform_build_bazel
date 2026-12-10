@@ -1,0 +1,4 @@
+exports_files(
+    ["toolchain.bzl"],
+    visibility = ["//toolchains:__pkg__"],
+)

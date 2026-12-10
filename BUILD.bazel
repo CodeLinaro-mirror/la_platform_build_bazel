@@ -21,6 +21,8 @@ exports_files([
 test_suite(
     name = "sanity_checks",
     tests = [
+        "//tests/tsan:libcxx_static_test",
+        "//tests/tsan:libcxx_test",
         "//toolchains:tool_versions_test",
     ],
 )

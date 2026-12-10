@@ -3,6 +3,7 @@
 load(
     "//rules:repository_utils.bzl",
     "create_build_file",
+    "create_repo_file",
     "create_workspace_file",
     "default_workspace_file_content",
     "merge_and_link_tree",
@@ -280,6 +281,66 @@ windows_sdk_repository = repository_rule(
                   "The first version found will be used. An empty " +
                   "string can be added at the end for the latest version.",
             default = [""],
+        ),
+    },
+)
+
+def _llvm_runtimes_source_repository_impl(repo_ctx):
+    """Extracts parts of the LLVM source tree a clang prebuilt is built from."""
+    clang = repo_ctx.attr.clang_version
+    commit = repo_ctx.attr.commit
+    sha256 = repo_ctx.attr.sha256
+    if not commit or not sha256:
+        fail("No LLVM sources (commit and sha256) are pinned for {}, which sanitizer builds need to build libc++. Add them to _LLVM_SOURCES in extensions/toolchain.bzl.".format(clang))
+    if "Base revision: [{}]".format(commit) not in repo_ctx.read(repo_ctx.attr.clang_source_info):
+        fail("LLVM {} is not the base revision in the clang_source_info.md of {}. Fix _LLVM_SOURCES in extensions/toolchain.bzl.".format(commit, clang))
+
+    # The archive holds all of LLVM; only keep what is built.
+    archive = "llvm-project.tar.gz"
+    repo_ctx.download(
+        url = "https://github.com/llvm/llvm-project/archive/{}.tar.gz".format(commit),
+        output = archive,
+        sha256 = sha256,
+    )
+    for path in repo_ctx.attr.paths:
+        repo_ctx.extract(
+            archive,
+            output = path,
+            strip_prefix = "llvm-project-{}/{}".format(commit, path),
+        )
+    repo_ctx.delete(archive)
+    create_build_file(repo_ctx.attr.build_file, repo_ctx)
+    create_repo_file(repo_ctx)
+    return repo_ctx.repo_metadata(reproducible = True)
+
+llvm_runtimes_source_repository = repository_rule(
+    implementation = _llvm_runtimes_source_repository_impl,
+    doc = "Downloads the LLVM sources a clang prebuilt is built from and " +
+          "extracts the given directories, e.g. the ones of libc++.",
+    attrs = {
+        "build_file": attr.label(
+            doc = "A file to use as a BUILD file for this directory.",
+            allow_single_file = True,
+            mandatory = True,
+        ),
+        "clang_source_info": attr.label(
+            doc = "The clang_source_info.md of the clang prebuilt.",
+            allow_single_file = True,
+            mandatory = True,
+        ),
+        "clang_version": attr.string(
+            doc = "Directory name of the versioned clang toolchain.",
+            mandatory = True,
+        ),
+        "commit": attr.string(
+            doc = "The LLVM revision the clang prebuilt is based on.",
+        ),
+        "paths": attr.string_list(
+            doc = "The directories of the LLVM source tree to extract.",
+            mandatory = True,
+        ),
+        "sha256": attr.string(
+            doc = "The sha256 of the GitHub source archive of the commit.",
         ),
     },
 )
