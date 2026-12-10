@@ -37,6 +37,11 @@ ANGLE are replaced through EXTERNAL_DEPS. A dependency that is in neither ANGLE
 nor that table stops the script, so that a new ANGLE revision cannot pull in
 something unnoticed.
 
+A platform whose rules serve more than one CPU is described for one of them
+(macOS for arm64, Windows for x64). --parity <key>=<desc.json> names the
+description of another CPU and stops the script unless it translates to the
+same rules.
+
 The approach follows ANGLE's own scripts/generate_android_bp.py, which writes
 Android.bp from the same `gn desc` JSON.
 """
@@ -53,6 +58,9 @@ import sys
 CC_EXTENSIONS = (".c", ".cc", ".cpp")
 OBJC_EXTENSIONS = (".m", ".mm")
 HEADER_EXTENSIONS = (".h", ".inc")
+# Windows resource scripts with the version information of the two DLLs.
+# They are not compiled, so the DLLs built here carry none.
+RESOURCE_EXTENSIONS = (".rc",)
 
 # Directories of the source tree whose headers the libraries may include.
 HEADER_ROOTS = ("include", "src")
@@ -67,6 +75,7 @@ PLATFORMS = {
             "-Wl,-soname,{file}",
             "-Wl,-rpath,$$ORIGIN",
         ),
+        "flags": "gnu",
         "description": "Linux x64",
     },
     "macos": {
@@ -76,7 +85,17 @@ PLATFORMS = {
         "shared_library_linkopts": (
             "-Wl,-rpath,@loader_path",
         ),
+        "flags": "gnu",
         "description": "macOS",
+    },
+    # x64 and arm64: see KEPT_CFLAGS.
+    "windows": {
+        "config_setting": "@platforms//os:windows",
+        "compatible_with": ["@platforms//os:windows"],
+        "shlib_ext": ".dll",
+        "shared_library_linkopts": (),
+        "flags": "clang-cl",
+        "description": "Windows",
     },
 }
 
@@ -124,6 +143,13 @@ EXTERNAL_DEPS = {
     # the libraries by GN. The emulator ships its own loader and ICDs.
     "//third_party/vulkan-loader/src:libvulkan": [],
     "//third_party/vulkan-tools/src:VkICD_mock_icd": [],
+}
+
+# ANGLE targets that are left out, with the GN type they must have.
+DROPPED_TARGETS = {
+    # Copies d3dcompiler_47.dll from the Windows SDK to the build directory,
+    # for the Direct3D back end, which is not built.
+    "//:copy_compiler_dll": "copy",
 }
 
 # GN actions whose outputs this script writes itself (label -> template).
@@ -182,6 +208,12 @@ FETCHED_FILES = {
         "third_party/zlib", "google/compression_utils_portable.h"),
 }
 
+# The shell function with which that genrule decodes one file ($$ is Bazel's
+# escape for $). It tries the option that GNU coreutils and macOS share, then
+# the one of BusyBox.
+DECODE_FUNCTION = ("decode() { base64 --decode < $$1 > $$2 2>/dev/null || "
+                   "base64 -d < $$1 > $$2; };")
+
 # The http_file rules go between these two lines of MODULE.bazel.
 MODULE_BEGIN = "# BEGIN gn_to_bazel.py\n"
 MODULE_END = "# END gn_to_bazel.py\n"
@@ -239,33 +271,81 @@ DROPPED_DEFINE_PREFIXES = (
     "__ARM_NEON__",
     "__STDC_CONSTANT_MACROS",
     "__STDC_FORMAT_MACROS",
+    # The Windows version that the SDK headers target. The Bazel toolchain
+    # defines the three for every target, later on the command line, so its
+    # values would apply in any case.
+    "NTDDI_VERSION=",
+    "WINVER=",
+    "_WIN32_WINNT=",
 )
 
 # The only compiler flags taken over from GN: the ones that select the
 # language or the instruction set, or change what the code means. Everything
 # else GN lists belongs to Chromium's toolchain (warnings, hardening, debug
 # info, optimization level) and is left to the Bazel toolchain.
-KEPT_CFLAGS = (
-    "-ffp-contract=off",
-    "-fno-delete-null-pointer-checks",
-    "-fno-math-errno",
-    "-fno-strict-aliasing",
-    "-fno-strict-overflow",
-    "-fvisibility=hidden",
-    "-msse3",
-)
-KEPT_CFLAGS_CC = (
-    "-fno-exceptions",
-    "-fno-rtti",
-    "-fvisibility-inlines-hidden",
-    "-std=c++20",
-)
-KEPT_CFLAGS_C = ("-std=c11",)
+#
+# "clang-cl" has the Windows spellings of the same flags; clang-cl has no
+# strict aliasing, symbol visibility or C++ exceptions to switch off. It does
+# not keep -msse3, the one flag in which GN's x64 and arm64 builds differ:
+# the Bazel toolchain builds all x64 code for SSE4.2.
+KEPT_CFLAGS = {
+    "gnu": (
+        "-ffp-contract=off",
+        "-fno-delete-null-pointer-checks",
+        "-fno-math-errno",
+        "-fno-strict-aliasing",
+        "-fno-strict-overflow",
+        "-fvisibility=hidden",
+        "-msse3",
+    ),
+    "clang-cl": (
+        "/clang:-ffp-contract=off",
+        "-fno-delete-null-pointer-checks",
+        "/clang:-fno-math-errno",
+        "/clang:-fno-strict-overflow",
+        "/Zc:twoPhase",
+    ),
+}
+KEPT_CFLAGS_CC = {
+    "gnu": (
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fvisibility-inlines-hidden",
+        "-std=c++20",
+    ),
+    "clang-cl": (
+        "/GR-",
+        "/std:c++20",
+    ),
+}
+KEPT_CFLAGS_C = {
+    "gnu": ("-std=c11",),
+    "clang-cl": ("/std:c11",),
+}
 
 # Added to every rule: ANGLE's warning flags are tuned to Chromium's compiler
 # and are not taken over, so warnings are turned off for this third-party
 # code.
 EXTRA_COPTS = ("-w",)
+
+# Minimum number of targets (or items) before factoring a repeated set into a
+# top-level BUILD constant.
+MIN_FACTORED_USERS = 2
+
+# Named groups of defines factored into top-level constants when shared by at
+# least MIN_FACTORED_USERS targets. Each entry is
+# (constant_name, predicate, require_platform_subset): every target on a
+# platform with matching defines must carry the same matched set for that
+# platform; require_platform_subset skips the group unless it varies across
+# platforms.
+NAMED_DEFINE_GROUPS = (
+    ("_ABSEIL_DEFINES",
+     lambda x: x.startswith("ABSL_") or x == "ANGLE_USE_ABSEIL", False),
+    ("_VULKAN_PLATFORM_DEFINES",
+     lambda x: x.startswith("VK_USE_PLATFORM_"), False),
+    ("_CUSTOM_LIBVULKAN_DEFINES",
+     lambda x: x == "ANGLE_USE_CUSTOM_LIBVULKAN", True),
+)
 
 HEADER = '''\
 # Generated by gn_to_bazel.py from `gn desc` of ANGLE {commit}
@@ -308,7 +388,7 @@ _COPTS = {copts}
 _CXXOPTS = {cxxopts}
 
 _CONLYOPTS = {conlyopts}
-
+{shared_constants}
 # Every header of the library sources. GN lists headers per target but does
 # not check the lists, so they are globbed instead; what is compiled, with
 # which defines and against which dependencies, comes from GN target by
@@ -325,12 +405,13 @@ cc_library(
 
 # Chromium's zlib wrapper (third_party/zlib/google in a Chromium checkout),
 # built against the zlib module. MODULE.bazel downloads its files as Gitiles
-# serves single files: in base64.
+# serves single files: in base64. GNU and BSD base64 decode with --decode;
+# BusyBox, the shell of the Windows build hosts, may only know -d.
 genrule(
     name = "chromium_zlib_wrapper",
     srcs = {fetched_srcs},
     outs = {fetched_outs},
-    cmd = " && ".join({fetched_cmds}),
+    cmd = " ".join({fetched_cmds}),
     target_compatible_with = _COMPATIBLE_WITH,
 )
 
@@ -467,6 +548,14 @@ def fetched_path(name):
     return dep + "/" + path
 
 
+def decode_commands():
+    """The shell command that decodes FETCHED_FILES, in the parts to join."""
+    calls = ["decode $(execpath @%s//file) $(execpath %s)"
+             % (name, fetched_path(name)) for name in FETCHED_FILES]
+    return ([DECODE_FUNCTION] + [call + " &&" for call in calls[:-1]]
+            + calls[-1:])
+
+
 def http_file_rules(angle_root):
     """The http_file rules of FETCHED_FILES, as MODULE.bazel text."""
     scope = {"Var": lambda name: "{%s}" % name, "Str": str}
@@ -544,8 +633,16 @@ class PlatformDesc:
                 if label in CHROMIUM_TARGETS and label not in self.chromium:
                     self.chromium.append(label)
                 return
-            seen.add(label)
             target = self.desc[label]
+            if label in DROPPED_TARGETS:
+                if target["type"] != DROPPED_TARGETS[label]:
+                    sys.exit("[%s] %s is in DROPPED_TARGETS as a %s target, "
+                             "but GN reports the type %s: look at what it "
+                             "does now."
+                             % (self.platform, label, DROPPED_TARGETS[label],
+                                target["type"]))
+                return
+            seen.add(label)
             if target["type"] == "action" and label not in GENERATED_HEADERS:
                 sys.exit(
                     "[%s] %s depends on the action %s, which this script does "
@@ -599,8 +696,15 @@ class PlatformDesc:
             ext = os.path.splitext(src)[1]
             if ext in CC_EXTENSIONS:
                 out.append(repo_path(src))
-            elif (ext not in OBJC_EXTENSIONS and ext not in HEADER_EXTENSIONS
-                  and not src.endswith(".def")):
+            elif ext == ".def":
+                # GN lists it on Windows only; the rule uses DEF_FILES on
+                # every platform.
+                if repo_path(src) != DEF_FILES.get(label):
+                    sys.exit("[%s] %s exports the symbols of %s, DEF_FILES "
+                             "has %s." % (self.platform, label, src,
+                                          DEF_FILES.get(label)))
+            elif ext not in (OBJC_EXTENSIONS + HEADER_EXTENSIONS
+                             + RESOURCE_EXTENSIONS):
                 sys.exit("[%s] %s lists %s: add the extension to the header "
                          "glob or to CC_EXTENSIONS/OBJC_EXTENSIONS."
                          % (self.platform, label, src))
@@ -628,7 +732,8 @@ class PlatformDesc:
                 out.append(define)
         return sorted(set(out))
 
-    def _kept(self, label, key, kept):
+    def _kept(self, label, key, table):
+        kept = table[self.spec["flags"]]
         flags = self.desc[label].get(key, [])
         for flag in flags:
             if flag not in kept:
@@ -655,6 +760,8 @@ class PlatformDesc:
         for dep in self.desc[label].get("deps", []):
             if not is_angle_label(dep):
                 out.update(EXTERNAL_DEPS[dep])
+            elif dep in DROPPED_TARGETS:
+                continue
             elif dep in GENERATED_HEADERS:
                 continue  # the header is part of :angle_headers
             elif self.desc[dep]["type"] == "shared_library":
@@ -674,7 +781,9 @@ class PlatformDesc:
         for lib in self.desc[label].get("libs", []):
             if "/" in lib:
                 continue  # Chromium's compiler runtime, by absolute path
-            out.add("-l" + lib)
+            # On Windows GN names the import library file, which the linker
+            # takes as it is.
+            out.add(lib if lib.endswith(".lib") else "-l" + lib)
         out = sorted(out)
         if self.desc[label]["type"] == "shared_library":
             file_name = self.shlib_name(label)
@@ -704,6 +813,17 @@ class PlatformDesc:
         return sorted(out)
 
 
+def _strip_group(per_platform, platforms, group):
+    """If group covers every platform in platforms (non-trivially), returns
+    per_platform with group removed; otherwise None.
+    """
+    if (not any(group.values())
+            or not any(group[p] for p in platforms)
+            or not all(group[p] <= set(per_platform[p]) for p in platforms)):
+        return None
+    return {p: sorted(set(per_platform[p]) - group[p]) for p in platforms}
+
+
 class MultiPlatformGenerator:
     """Merges one or more PlatformDesc graphs into one BUILD.bazel."""
 
@@ -717,8 +837,8 @@ class MultiPlatformGenerator:
     def _platforms_for(self, label):
         return [p for p in self.platforms if label in self.descs[p].targets]
 
-    def _compatible_with_expr(self, platforms, indent):
-        if platforms == self.platforms:
+    def _compatible_with_expr(self, platforms, indent, use_global=True):
+        if use_global and platforms == self.platforms:
             return "_COMPATIBLE_WITH"
         if len(platforms) == 1:
             return starlark_list(PLATFORMS[platforms[0]]["compatible_with"], indent)
@@ -731,25 +851,179 @@ class MultiPlatformGenerator:
         lines.append(" " * indent + "})")
         return "\n".join(lines)
 
-    def _global_compatible_with(self):
-        if len(self.platforms) == 1:
-            return starlark_list(PLATFORMS[self.platforms[0]]["compatible_with"], 0)
-        lines = ["select({"]
-        for p in self.platforms:
-            lines.append("    %s: []," % starlark_string(PLATFORMS[p]["config_setting"]))
-        lines.append('    "//conditions:default": ["@platforms//:incompatible"],')
-        lines.append("})")
-        return "\n".join(lines)
+    def _opts_expr(self, per_platform, common, name, platforms, indent):
+        if all(per_platform[p] == common[p] for p in platforms):
+            return name
+        return merge_list_expr(per_platform, platforms, indent,
+                               preserve_order=True)
 
-    def _common_per_platform(self, getter, filter_fn):
+    def _common_per_platform(self, getter, filter_fn, min_count=1):
         out = {}
         for p in self.platforms:
             d = self.descs[p]
             labels = [t for t in d.targets if filter_fn(d, t)]
             values = collections.Counter(
                 tuple(getter(d, t)) for t in labels if getter(d, t))
-            out[p] = list(values.most_common(1)[0][0]) if values else []
+            if values and values.most_common(1)[0][1] >= min_count:
+                out[p] = list(values.most_common(1)[0][0])
+            else:
+                out[p] = []
         return out
+
+    def _match_define_group(self, compiled_defs, covered, predicate,
+                            require_platform_subset):
+        """Extracts a per-platform define set matching predicate if every
+        matching target on each platform carries the same set and at least
+        MIN_FACTORED_USERS targets use it.
+        """
+        group = {}
+        targets = set()
+        for p in self.platforms:
+            per_target = []
+            for t, defs in compiled_defs[p].items():
+                matched = frozenset(
+                    x for x in defs if predicate(x) and x not in covered[p])
+                if matched:
+                    per_target.append((t, matched))
+            distinct = {m for _, m in per_target}
+            if len(distinct) == 1:
+                group[p] = set(next(iter(distinct)))
+                targets.update(t for t, _ in per_target)
+            else:
+                group[p] = set()
+        active = sum(1 for v in group.values() if v)
+        if len(targets) < MIN_FACTORED_USERS or active == 0:
+            return None
+        if require_platform_subset and active == len(self.platforms):
+            return None
+        return group
+
+    def _compute_define_groups(self):
+        """Factors shared defines into top-level BUILD constants.
+
+        Returns (define_groups, const_blocks): define_groups is an ordered list
+        of (constant_name, per_platform_sets) for stripping from rules;
+        const_blocks are the Starlark assignments for HEADER.
+        """
+        compiled_defs = {}
+        base = {}
+        angle = {}
+        for p in self.platforms:
+            d = self.descs[p]
+            compiled = [t for t in d.targets if d.cc_srcs(t)] + list(d.chromium)
+            compiled_defs[p] = {
+                t: {bazel_define(x) for x in d.defines(t)} for t in compiled
+            }
+            sets = list(compiled_defs[p].values())
+            base[p] = set.intersection(*sets) if sets else set()
+            fp_sets = [
+                compiled_defs[p][t] for t in d.targets
+                if d.cc_srcs(t) and not t.startswith("//src/third_party/")
+            ]
+            angle[p] = set.intersection(*fp_sets) if fp_sets else set()
+
+        angle_extra = {p: sorted(angle[p] - base[p]) for p in self.platforms}
+        has_base = any(base.values())
+        has_angle = any(angle_extra.values())
+        if not has_angle:
+            angle = {p: set() for p in self.platforms}
+        covered = {p: base[p] | angle[p] for p in self.platforms}
+
+        const_blocks = []
+        define_groups = []
+        if has_base:
+            const_blocks.append("_DEFINES = %s\n" % merge_list_expr(
+                {p: sorted(base[p]) for p in self.platforms},
+                self.platforms, 0))
+        if has_angle:
+            angle_expr = merge_list_expr(angle_extra, self.platforms, 0)
+            if has_base:
+                angle_expr = "_DEFINES + " + angle_expr
+            const_blocks.append("_ANGLE_DEFINES = %s\n" % angle_expr)
+            # _ANGLE_DEFINES is a superset of _DEFINES, so strip it first.
+            define_groups.append(("_ANGLE_DEFINES", angle))
+        if has_base:
+            define_groups.append(("_DEFINES", base))
+
+        for name, predicate, require_subset in NAMED_DEFINE_GROUPS:
+            group = self._match_define_group(
+                compiled_defs, covered, predicate, require_subset)
+            if group is not None:
+                const_blocks.append("%s = %s\n" % (
+                    name, merge_list_expr(
+                        {p: sorted(group[p]) for p in self.platforms},
+                        self.platforms, 0)))
+                define_groups.append((name, group))
+
+        return define_groups, const_blocks
+
+    def _compute_objc_copts(self):
+        """Common compiler flags and -D defines shared by objc_library rules."""
+        objc_platforms = [
+            p for p in self.platforms
+            if sum(1 for t in self.descs[p].targets
+                   if self.descs[p].objc_srcs(t)) >= MIN_FACTORED_USERS
+        ]
+        out = {}
+        for p in objc_platforms:
+            d = self.descs[p]
+            labels = [t for t in d.targets if d.objc_srcs(t)]
+            flag_sets = [set(d.objccopts(t)) for t in labels]
+            common_flags_set = set.intersection(*flag_sets)
+            common_flags = [f for f in d.objccopts(labels[0])
+                            if f in common_flags_set]
+            def_sets = [set(d.defines(t)) for t in labels]
+            common_defs = ["-D" + x for x in sorted(set.intersection(*def_sets))]
+            common = common_flags + common_defs
+            if common:
+                name = ("_OBJC_COPTS" if len(objc_platforms) == 1
+                        else "_%s_OBJC_COPTS" % p.upper())
+                out[p] = (name, common)
+        return out
+
+    def _compute_shlib_linkopts(self):
+        """Common non-flag linkopts shared across shared_library targets."""
+        out = {}
+        for p in self.platforms:
+            d = self.descs[p]
+            shlibs = [t for t in d.targets
+                      if d.desc[t]["type"] == "shared_library"]
+            if len(shlibs) < MIN_FACTORED_USERS:
+                out[p] = set()
+                continue
+            sets = [
+                {x for x in d.linkopts(t) if not x.startswith("-Wl,")}
+                for t in shlibs
+            ]
+            inter = set.intersection(*sets)
+            out[p] = inter if len(inter) >= MIN_FACTORED_USERS else set()
+        return out
+
+    def _strip_define_groups(self, per_platform, platforms, define_groups):
+        prefix = []
+        rem = {p: sorted(per_platform[p]) for p in platforms}
+        for name, group in define_groups:
+            stripped = _strip_group(rem, platforms, group)
+            if stripped is not None:
+                prefix.append(name)
+                rem = stripped
+        return prefix, rem
+
+    def _defines_expr(self, per_platform, platforms, indent, define_groups):
+        prefix, rem = self._strip_define_groups(
+            per_platform, platforms, define_groups)
+        terms = list(prefix)
+        if any(rem.values()):
+            terms.append(merge_list_expr(rem, platforms, indent))
+        return " + ".join(terms) if terms else "[]"
+
+    def _linkopts_expr(self, per_platform, platforms, indent, common_linkopts):
+        rem = _strip_group(per_platform, platforms, common_linkopts)
+        if rem is None:
+            return merge_list_expr(per_platform, platforms, indent)
+        if not any(rem.values()):
+            return "_LINKOPTS"
+        return "_LINKOPTS + " + merge_list_expr(rem, platforms, indent)
 
     def build_file(self, commit, config, angle_root):
         common_copts = self._common_per_platform(
@@ -760,12 +1034,45 @@ class MultiPlatformGenerator:
         common_conlyopts = self._common_per_platform(
             lambda d, t: d.conlyopts(t),
             lambda d, t: any(s.endswith(".c") for s in d.cc_srcs(t)))
+        common_linkopts_list = self._common_per_platform(
+            lambda d, t: d.linkopts(t),
+            lambda d, t: d.desc[t]["type"] != "shared_library",
+            min_count=MIN_FACTORED_USERS)
+        common_linkopts = {
+            p: set(v) for p, v in common_linkopts_list.items()
+        }
+        define_groups, const_blocks = self._compute_define_groups()
+        objc_copts = self._compute_objc_copts()
+        shlib_linkopts = self._compute_shlib_linkopts()
 
-        def opts_expr(per_platform, common, name, platforms, indent):
-            if all(per_platform[p] == common[p] for p in platforms):
-                return name
-            return merge_list_expr(per_platform, platforms, indent,
-                                   preserve_order=True)
+        for p in self.platforms:
+            if p in objc_copts:
+                name, vals = objc_copts[p]
+                const_blocks.append("%s = %s\n" % (name, starlark_list(vals, 0)))
+        if any(common_linkopts_list.values()):
+            const_blocks.append("_LINKOPTS = %s\n" % merge_list_expr(
+                common_linkopts_list, self.platforms, 0))
+        if any(shlib_linkopts.values()):
+            shlib_extends_linkopts = (
+                any(common_linkopts.values())
+                and all(common_linkopts[p] <= shlib_linkopts[p]
+                        for p in self.platforms if common_linkopts[p])
+            )
+            if shlib_extends_linkopts:
+                shlib_extra = {
+                    p: sorted(shlib_linkopts[p] - common_linkopts[p])
+                    for p in self.platforms
+                }
+                shlib_expr = ("_LINKOPTS + "
+                              + merge_list_expr(shlib_extra, self.platforms, 0)
+                              if any(shlib_extra.values()) else "_LINKOPTS")
+            else:
+                shlib_expr = merge_list_expr(
+                    {p: sorted(shlib_linkopts[p]) for p in self.platforms},
+                    self.platforms, 0)
+            const_blocks.append("_SHLIB_LINKOPTS = %s\n" % shlib_expr)
+        shared_constants = ("\n" + "\n".join(const_blocks)
+                            if const_blocks else "")
 
         zlib, vma = ZLIB_WRAPPER_LABEL, VMA_LABEL
         for p in self.platforms:
@@ -812,40 +1119,42 @@ class MultiPlatformGenerator:
         gles_drivers_expr = merge_list_expr(
             gles_drivers_per_plat, self.platforms, 4)
 
-        zlib_defines_expr = merge_list_expr(
+        zlib_defines_expr = self._defines_expr(
             {p: [bazel_define(x) for x in self.descs[p].defines(zlib)]
              for p in self.platforms},
-            self.platforms, 4)
-        vma_defines_expr = merge_list_expr(
+            self.platforms, 4, define_groups)
+        vma_defines_expr = self._defines_expr(
             {p: [bazel_define(x) for x in self.descs[p].defines(vma)]
              for p in self.platforms},
-            self.platforms, 4)
+            self.platforms, 4, define_groups)
 
         parts = [HEADER.format(
             commit=commit,
             config=config,
             rules_cc_loads=rules_cc_loads,
-            compatible_with=self._global_compatible_with(),
+            compatible_with=self._compatible_with_expr(
+                self.platforms, 0, use_global=False),
             copts=merge_list_expr(common_copts, self.platforms, 0,
                                   preserve_order=True),
             cxxopts=merge_list_expr(common_cxxopts, self.platforms, 0,
                                     preserve_order=True),
             conlyopts=merge_list_expr(common_conlyopts, self.platforms, 0,
                                       preserve_order=True),
+            shared_constants=shared_constants,
             includes=includes_expr,
             header_globs=starlark_list(header_globs(angle_root), 8),
             program_version_hdrs=pv_hdrs,
-            zlib_copts=opts_expr(
+            zlib_copts=self._opts_expr(
                 {p: self.descs[p].copts(zlib) for p in self.platforms},
                 common_copts, "_COPTS", self.platforms, 4),
-            zlib_cxxopts=opts_expr(
+            zlib_cxxopts=self._opts_expr(
                 {p: self.descs[p].cxxopts(zlib) for p in self.platforms},
                 common_cxxopts, "_CXXOPTS", self.platforms, 4),
             zlib_defines=zlib_defines_expr,
-            vma_copts=opts_expr(
+            vma_copts=self._opts_expr(
                 {p: self.descs[p].copts(vma) for p in self.platforms},
                 common_copts, "_COPTS", self.platforms, 4),
-            vma_cxxopts=opts_expr(
+            vma_cxxopts=self._opts_expr(
                 {p: self.descs[p].cxxopts(vma) for p in self.platforms},
                 common_cxxopts, "_CXXOPTS", self.platforms, 4),
             vma_defines=vma_defines_expr,
@@ -853,9 +1162,7 @@ class MultiPlatformGenerator:
                 ["@%s//file" % name for name in FETCHED_FILES], 4),
             fetched_outs=starlark_list(
                 [fetched_path(name) for name in FETCHED_FILES], 4),
-            fetched_cmds=starlark_list(
-                ["base64 --decode < $(execpath @%s//file) > $(execpath %s)"
-                 % (name, fetched_path(name)) for name in FETCHED_FILES], 4),
+            fetched_cmds=starlark_list(decode_commands(), 4),
             gles_drivers_srcs=gles_drivers_expr,
         )]
 
@@ -872,19 +1179,21 @@ class MultiPlatformGenerator:
             if kind == "shared_library":
                 self._emit_shared_library(parts, label, platforms,
                                           common_copts, common_cxxopts,
-                                          common_conlyopts)
+                                          common_conlyopts, define_groups,
+                                          shlib_linkopts)
             elif kind in ("source_set", "static_library", "group"):
-                self._emit_objc_helpers(parts, label, platforms)
+                self._emit_objc_helpers(parts, label, platforms, objc_copts)
                 self._emit_cc_library(parts, label, kind, platforms,
                                       common_copts, common_cxxopts,
-                                      common_conlyopts)
+                                      common_conlyopts, define_groups,
+                                      common_linkopts)
             else:
                 sys.exit("%s has the GN type %s, which this script does not "
                          "translate." % (label, kind))
 
         return "\n".join(parts)
 
-    def _emit_objc_helpers(self, parts, label, platforms):
+    def _emit_objc_helpers(self, parts, label, platforms, objc_copts):
         for p in platforms:
             d = self.descs[p]
             objc_srcs = d.objc_srcs(label)
@@ -896,11 +1205,19 @@ class MultiPlatformGenerator:
                     sys.exit("[%s] %s has define %r with quotes/whitespace on "
                              "an objc_library target" % (p, label, define))
             copts = d.objccopts(label) + ["-D" + define for define in defines]
+            if p in objc_copts:
+                name, common = objc_copts[p]
+                common_set = set(common)
+                extra = [x for x in copts if x not in common_set]
+                copts_expr = ("%s + %s" % (name, starlark_list(extra, 4))
+                              if extra else name)
+            else:
+                copts_expr = starlark_list(copts, 4)
             srcs_attr = "srcs" if d.objc_uses_arc(label) else "non_arc_srcs"
             attrs = [
                 ("name", starlark_string(target_name(label) + "_objc")),
                 (srcs_attr, starlark_list(objc_srcs, 4)),
-                ("copts", starlark_list(copts, 4)),
+                ("copts", copts_expr),
                 ("sdk_frameworks", starlark_list(d.sdk_frameworks(label), 4)),
                 ("target_compatible_with",
                  starlark_list(PLATFORMS[p]["compatible_with"], 4)),
@@ -913,7 +1230,8 @@ class MultiPlatformGenerator:
                 % (label, p, body))
 
     def _emit_cc_library(self, parts, label, kind, platforms,
-                         common_copts, common_cxxopts, common_conlyopts):
+                         common_copts, common_cxxopts, common_conlyopts,
+                         define_groups, common_linkopts):
         per_plat_srcs = {p: self.descs[p].cc_srcs(label) for p in platforms}
         has_any_srcs = any(per_plat_srcs.values())
         attrs = [("name", starlark_string(target_name(label)))]
@@ -923,38 +1241,29 @@ class MultiPlatformGenerator:
                         for srcs in per_plat_srcs.values() for s in srcs)
             has_cxx = any(not s.endswith(".c")
                           for srcs in per_plat_srcs.values() for s in srcs)
-            per_plat_copts = {p: self.descs[p].copts(label) for p in platforms}
-            if all(per_plat_copts[p] == common_copts[p] for p in platforms):
-                attrs.append(("copts", "_COPTS"))
-            else:
-                attrs.append(("copts", merge_list_expr(
-                    per_plat_copts, platforms, 4, preserve_order=True)))
+            attrs.append(("copts", self._opts_expr(
+                {p: self.descs[p].copts(label) for p in platforms},
+                common_copts, "_COPTS", platforms, 4)))
             if has_c:
-                per_plat_c = {p: self.descs[p].conlyopts(label) for p in platforms}
-                if all(per_plat_c[p] == common_conlyopts[p] for p in platforms):
-                    attrs.append(("conlyopts", "_CONLYOPTS"))
-                else:
-                    attrs.append(("conlyopts", merge_list_expr(
-                        per_plat_c, platforms, 4, preserve_order=True)))
+                attrs.append(("conlyopts", self._opts_expr(
+                    {p: self.descs[p].conlyopts(label) for p in platforms},
+                    common_conlyopts, "_CONLYOPTS", platforms, 4)))
             if has_cxx:
-                per_plat_cxx = {p: self.descs[p].cxxopts(label) for p in platforms}
-                if all(per_plat_cxx[p] == common_cxxopts[p] for p in platforms):
-                    attrs.append(("cxxopts", "_CXXOPTS"))
-                else:
-                    attrs.append(("cxxopts", merge_list_expr(
-                        per_plat_cxx, platforms, 4, preserve_order=True)))
+                attrs.append(("cxxopts", self._opts_expr(
+                    {p: self.descs[p].cxxopts(label) for p in platforms},
+                    common_cxxopts, "_CXXOPTS", platforms, 4)))
             per_plat_defs = {
                 p: [bazel_define(x) for x in self.descs[p].defines(label)]
                 for p in platforms
             }
             if any(per_plat_defs.values()):
-                attrs.append(("local_defines",
-                              merge_list_expr(per_plat_defs, platforms, 4)))
+                attrs.append(("local_defines", self._defines_expr(
+                    per_plat_defs, platforms, 4, define_groups)))
 
         per_plat_linkopts = {p: self.descs[p].linkopts(label) for p in platforms}
         if any(per_plat_linkopts.values()):
-            attrs.append(("linkopts",
-                          merge_list_expr(per_plat_linkopts, platforms, 4)))
+            attrs.append(("linkopts", self._linkopts_expr(
+                per_plat_linkopts, platforms, 4, common_linkopts)))
 
         attrs.append(("target_compatible_with",
                       self._compatible_with_expr(platforms, 4)))
@@ -968,36 +1277,82 @@ class MultiPlatformGenerator:
         parts.append("# %s (%s)\ncc_library(\n%s)\n" % (label, kind, body))
 
     def _emit_shared_library(self, parts, label, platforms,
-                             common_copts, common_cxxopts, common_conlyopts):
+                             common_copts, common_cxxopts, common_conlyopts,
+                             define_groups, shlib_linkopts):
+        const_prefix = "_" + target_name(label).upper()
+        shared_srcs_name = None
+        shared_defs_name = None
+        shared_defs_rem = None
+        if len(platforms) >= MIN_FACTORED_USERS:
+            per_plat_srcs = [self.descs[p].cc_srcs(label) for p in platforms]
+            if (len(per_plat_srcs[0]) >= MIN_FACTORED_USERS
+                    and all(s == per_plat_srcs[0] for s in per_plat_srcs)):
+                shared_srcs_name = const_prefix + "_SRCS"
+                parts.append("%s = %s\n" % (
+                    shared_srcs_name, starlark_list(per_plat_srcs[0], 0)))
+
+            per_plat_defs = {
+                p: [bazel_define(x) for x in self.descs[p].defines(label)]
+                for p in platforms
+            }
+            prefix, rem = self._strip_define_groups(
+                per_plat_defs, platforms, define_groups)
+            shared_extra = sorted(
+                set.intersection(*(set(rem[p]) for p in platforms)))
+            if len(shared_extra) >= MIN_FACTORED_USERS:
+                shared_defs_name = const_prefix + "_DEFINES"
+                terms = list(prefix) + [starlark_list(shared_extra, 0)]
+                parts.append("%s = %s\n" % (
+                    shared_defs_name, " + ".join(terms)))
+                shared_defs_rem = {
+                    p: sorted(set(rem[p]) - set(shared_extra))
+                    for p in platforms
+                }
+
         for p in platforms:
             d = self.descs[p]
             srcs = d.cc_srcs(label)
             file_name = d.shlib_name(label)
             attrs = [("name", starlark_string(file_name))]
             if srcs:
-                attrs.append(("srcs", starlark_list(srcs, 4)))
+                attrs.append(("srcs", shared_srcs_name or starlark_list(srcs, 4)))
                 has_c = any(s.endswith(".c") for s in srcs)
                 has_cxx = any(not s.endswith(".c") for s in srcs)
-                copts = d.copts(label)
-                attrs.append(("copts",
-                              "_COPTS" if copts == common_copts[p]
-                              else starlark_list(copts, 4)))
+                attrs.append(("copts", self._opts_expr(
+                    {p: d.copts(label)}, common_copts, "_COPTS", [p], 4)))
                 if has_c:
-                    c_opts = d.conlyopts(label)
-                    attrs.append(("conlyopts",
-                                  "_CONLYOPTS" if c_opts == common_conlyopts[p]
-                                  else starlark_list(c_opts, 4)))
+                    attrs.append(("conlyopts", self._opts_expr(
+                        {p: d.conlyopts(label)}, common_conlyopts,
+                        "_CONLYOPTS", [p], 4)))
                 if has_cxx:
-                    cxx_opts = d.cxxopts(label)
-                    attrs.append(("cxxopts",
-                                  "_CXXOPTS" if cxx_opts == common_cxxopts[p]
-                                  else starlark_list(cxx_opts, 4)))
-                defines = [bazel_define(x) for x in d.defines(label)]
-                if defines:
-                    attrs.append(("local_defines", starlark_list(defines, 4)))
+                    attrs.append(("cxxopts", self._opts_expr(
+                        {p: d.cxxopts(label)}, common_cxxopts,
+                        "_CXXOPTS", [p], 4)))
+                if shared_defs_name is not None:
+                    extra = shared_defs_rem[p]
+                    expr = ("%s + %s" % (shared_defs_name, starlark_list(extra, 4))
+                            if extra else shared_defs_name)
+                    attrs.append(("local_defines", expr))
+                else:
+                    defines = [bazel_define(x) for x in d.defines(label)]
+                    if defines:
+                        attrs.append(("local_defines", self._defines_expr(
+                            {p: defines}, [p], 4, define_groups)))
             linkopts = d.linkopts(label)
             if linkopts:
-                attrs.append(("linkopts", starlark_list(linkopts, 4)))
+                wl_flags = [x for x in linkopts if x.startswith("-Wl,")]
+                libs = [x for x in linkopts if not x.startswith("-Wl,")]
+                if shlib_linkopts[p] and shlib_linkopts[p] <= set(libs):
+                    extra_libs = [x for x in libs if x not in shlib_linkopts[p]]
+                    terms = []
+                    if wl_flags:
+                        terms.append(starlark_list(wl_flags, 4))
+                    terms.append("_SHLIB_LINKOPTS")
+                    if extra_libs:
+                        terms.append(starlark_list(extra_libs, 4))
+                    attrs.append(("linkopts", " + ".join(terms)))
+                else:
+                    attrs.append(("linkopts", starlark_list(linkopts, 4)))
             attrs.append(("target_compatible_with",
                           starlark_list(PLATFORMS[p]["compatible_with"], 4)))
             attrs.append(("visibility", '["//visibility:public"]'))
@@ -1058,6 +1413,60 @@ def commit_header(commit, commit_date, commit_position):
             % (commit[:12], commit_date, commit_position))
 
 
+def translation(d, angle_root):
+    """Everything the overlay takes from one platform description."""
+    out = {
+        "angle_headers": {
+            "includes": d.include_dirs(),
+            "program version": program_version_header(
+                d.desc, d.gn_out, angle_root).splitlines()[0],
+        },
+    }
+    for label in d.targets + d.chromium:
+        entry = {
+            "type": d.desc[label]["type"],
+            "defines": d.defines(label),
+            "copts": d.copts(label),
+            "cxxopts": d.cxxopts(label),
+            "conlyopts": d.conlyopts(label),
+        }
+        if label in d.targets:
+            entry.update({
+                "srcs": d.cc_srcs(label),
+                "objc srcs": d.objc_srcs(label),
+                "deps": d.deps(label),
+                "linkopts": d.linkopts(label),
+                "frameworks": d.sdk_frameworks(label),
+            })
+        out[label] = entry
+    return out
+
+
+def check_parity(d, other, angle_root):
+    """Stops unless other, d's platform on another CPU, gives d's rules."""
+    ours, theirs = translation(d, angle_root), translation(other, angle_root)
+    lines = []
+    for label in sorted(set(ours) | set(theirs)):
+        a, b = ours.get(label), theirs.get(label)
+        if a is None or b is None:
+            lines.append("  %s: only in %s" % (
+                label, "--platform" if b is None else "--parity"))
+            continue
+        for key in sorted(k for k in a if a[k] != b[k]):
+            x, y = a[key], b[key]
+            if isinstance(x, list):
+                x, y = ([v for v in x if v not in y],
+                        [v for v in y if v not in x])
+            lines.append("  %s %s:\n    only --platform: %s\n"
+                         "    only --parity:   %s" % (label, key, x, y))
+    if lines:
+        sys.exit("[%s] the --parity description (%s) does not translate to "
+                 "the same rules as the --platform one (%s):\n%s\nGive the "
+                 "two their own entries in PLATFORMS, or make the script "
+                 "treat the difference."
+                 % (d.platform, other.gn_out, d.gn_out, "\n".join(lines)))
+
+
 def update_overlay_hashes(source_json, overlay_dir):
     """Lists every file of the overlay, with its hash, in source.json."""
     overlay = {}
@@ -1100,6 +1509,10 @@ def main():
         "--platform", action="append", required=True,
         help="platform configuration as <platform>=<desc.json>[=<//out/dir>] "
         "(repeatable; supported platforms: %s)" % ", ".join(PLATFORMS))
+    parser.add_argument(
+        "--parity", action="append", default=[],
+        help="description of another CPU of a --platform, same syntax: it "
+        "has to translate to the same rules (repeatable)")
     parser.add_argument("--angle-root", required=True,
                         help="the ANGLE source tree that gn desc was run in")
     parser.add_argument("--commit", required=True,
@@ -1138,6 +1551,17 @@ def main():
         with open(desc_path) as f:
             desc = json.load(f)
         platform_descs[platform] = PlatformDesc(platform, desc, gn_out, roots)
+    for spec in args.parity:
+        platform, desc_path, gn_out = parse_platform_arg(spec)
+        if platform not in platform_descs:
+            sys.exit("--parity %s has no --platform %s to compare with."
+                     % (spec, platform))
+        with open(desc_path) as f:
+            desc = json.load(f)
+        check_parity(platform_descs[platform],
+                     PlatformDesc(platform, desc, gn_out, roots),
+                     args.angle_root)
+        print("[%s] %s translates to the same rules" % (platform, gn_out))
 
     gen = MultiPlatformGenerator(platform_descs)
     config_text = args.config or (

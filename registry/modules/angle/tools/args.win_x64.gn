@@ -1,0 +1,59 @@
+# Copyright 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# GN args of the angle registry module: the emulator's host ANGLE on Windows
+# (x64; arm64 has to produce the same rules, which gn_to_bazel.py checks with
+# --parity). Release, Vulkan back end only (DisplayVkWin32), no Direct3D or
+# desktop GL back end, share-context lock on, no tests. gn_desc.py copies
+# this file to <gn-out>/args.gn.
+
+# What is built.
+target_os = "win"
+target_cpu = "x64"
+is_debug = false
+is_component_build = false
+is_clang = true
+build_angle_deqp_tests = false
+angle_build_tests = false
+angle_enable_vulkan = true
+angle_enable_d3d11 = false
+angle_enable_gl = false
+angle_enable_null = false
+angle_enable_swiftshader = false
+angle_enable_wgpu = false
+angle_enable_cl = false
+angle_enable_share_context_lock = true
+angle_enable_abseil = true
+angle_enable_perfetto = false
+angle_enable_vulkan_validation_layers = false
+angle_enable_vulkan_api_dump_layer = false
+angle_has_astc_encoder = false
+angle_has_rapidjson = false
+
+# The Vulkan loader is not built or linked: ANGLE opens vulkan-1.dll from its
+# own directory (SearchType::ModuleDir), where the emulator ships the bundled
+# loader. Without angle_use_custom_libvulkan it would look in System32 only.
+angle_use_custom_libvulkan = true
+angle_shared_libvulkan = true
+
+# Part of Chromium's Windows desktop stack that ANGLE's args default to.
+use_aura = false
+
+# Only for gn to run on Linux without Visual Studio, the Windows SDK or the
+# binary dependencies that gclient fetches (clang plugins, Rust and clang
+# toolchains). gn describes the build, nothing compiles, and gn_to_bazel.py
+# drops the toolchain flags.
+clang_use_chrome_plugins = false
+enable_rust = false
+clang_base_path = "/nonexistent/clang"

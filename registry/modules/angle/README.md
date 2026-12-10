@@ -10,23 +10,28 @@ on top of Vulkan (the host GPU's driver or lavapipe). b/587428176.
   because Gitiles archives are not byte-stable.
 - **Version**: `<Chrome branch>.<date of the commit>`. ANGLE itself reports
   `2.1.29279 git hash: 5325970247c1`.
-- **Platforms**: Linux x64 (`@goldfish_build//platforms:is_linux_x64`) and
-  macOS (`@platforms//os:macos`). On other platforms its targets are
-  incompatible, so Bazel skips them.
+- **Platforms**: Linux x64 (`@goldfish_build//platforms:is_linux_x64`), macOS
+  (`@platforms//os:macos`) and Windows (`@platforms//os:windows`, x64 and
+  arm64). On other platforms its targets are incompatible, so Bazel skips
+  them.
 
 ## What is built
 
 ANGLE builds with GN, not Bazel. `overlay/BUILD.bazel` is generated from what
 GN reports (`gn desc`) for the configurations in
 [`tools/args.linux_x64.gn`](tools/args.linux_x64.gn) (Linux x64 release,
-Vulkan back end only, offscreen display, no X11 or Wayland) and
+Vulkan back end only, offscreen display, no X11 or Wayland),
 [`tools/args.mac_arm64.gn`](tools/args.mac_arm64.gn) (macOS release, Vulkan
 back end only, native `DisplayVkMac` with `VK_EXT_metal_surface`, no Metal or
-CGL; `mac_x64` produces the same ANGLE target graph): share-context lock on,
-no desktop GL or OpenCL front end, no tests.
+CGL; `mac_x64` produces the same ANGLE target graph) and
+[`tools/args.win_x64.gn`](tools/args.win_x64.gn) (Windows release, Vulkan
+back end only, native `DisplayVkWin32`, no Direct3D or desktop GL back end;
+the same rules build arm64): share-context lock on, no desktop GL or OpenCL
+front end, no tests.
 
-- `@angle//:libEGL.so` / `@angle//:libGLESv2.so` on Linux x64 and
-  `@angle//:libEGL.dylib` / `@angle//:libGLESv2.dylib` on macOS, also
+- `@angle//:libEGL.so` / `@angle//:libGLESv2.so` on Linux x64,
+  `@angle//:libEGL.dylib` / `@angle//:libGLESv2.dylib` on macOS and
+  `@angle//:libEGL.dll` / `@angle//:libGLESv2.dll` on Windows, also
   reachable as `@angle//:libEGL` and `@angle//:libGLESv2`. `libEGL` loads
   `libGLESv2` from its own directory, so ship them together:
   `@angle//:gles_drivers` selects both for the target OS.
@@ -36,9 +41,12 @@ no desktop GL or OpenCL front end, no tests.
   `@goldfish_build//rules:symbol_exports.bzl`.
 - The Vulkan loader is not linked in. On Linux, ANGLE opens `libvulkan.so` /
   `libvulkan.so.1` through the library search path (run path `$ORIGIN`). On
-  macOS, `angle_use_custom_libvulkan = true` makes ANGLE open
-  `libvulkan.dylib` from its own directory (`SearchType::ModuleDir`, plus run
-  path `@loader_path`).
+  macOS and Windows, `angle_use_custom_libvulkan = true` makes ANGLE open
+  `libvulkan.dylib` or `vulkan-1.dll` from its own directory
+  (`SearchType::ModuleDir`; on macOS plus run path `@loader_path`).
+- On Windows the two DLLs use the C runtime DLLs of the Bazel toolchain (GN
+  links the C runtime statically) and have no version resource:
+  `src/libEGL/libEGL.rc` and `src/libGLESv2/libGLESv2.rc` are not compiled.
 
 ## Overlay
 
@@ -49,8 +57,9 @@ no desktop GL or OpenCL front end, no tests.
   for ANGLE's macOS `.mm` sources), merging per-platform differences with
   `select()`. Of GN's compiler flags only the ones that select the language or
   the instruction set, or change what the code means, are kept (`KEPT_CFLAGS*`
-  in the script); warnings are off (`-w`). Chromium's own C++ library is not
-  used: the code builds with the toolchain's.
+  in the script, in the spelling of clang and of clang-cl); warnings are off
+  (`-w`). Chromium's own C++ library is not used: the code builds with the
+  toolchain's.
 - `gen/angle/angle_commit.h`,
   `gen/<platform>/angle/ANGLEShaderProgramVersion.h`: the outputs of two GN
   actions that run Python (and git) at build time.
@@ -62,7 +71,9 @@ around zlib (`third_party/zlib/google/compression_utils_portable.{cc,h}`),
 which the `zlib` module does not have. `MODULE.bazel` downloads those two
 files with `http_file`, at the revision in ANGLE's `DEPS`, from
 `chromium.googlesource.com`. That host's archives are not byte-stable, but
-the single files it serves are: as base64 text, which a `genrule` decodes.
+the single files it serves are: as base64 text, which a `genrule` decodes
+with the `base64` of the build's shell (`--decode`, or `-d` for BusyBox on
+the Windows build hosts).
 
 ## Dependencies
 
@@ -99,7 +110,9 @@ No ANGLE checkout, depot_tools or compiler.
    ```
 
 2. Get the source and let GN describe each platform (runs on Linux x64;
-   `gn_desc.py` creates minimal Xcode version plists for macOS):
+   `gn_desc.py` creates placeholders for the files of Xcode, Visual Studio
+   and the Windows SDK that GN looks at). Windows is described twice: the
+   rules come from x64, and arm64 is only compared with it in step 4.
 
    ```sh
    curl -L -o /tmp/angle.tar.gz \
@@ -111,6 +124,13 @@ No ANGLE checkout, depot_tools or compiler.
    tools/gn_desc.py --angle-root /tmp/angle-$COMMIT \
        --args tools/args.mac_arm64.gn --gn-out out/macos \
        --out /tmp/angle_desc_macos.json
+   tools/gn_desc.py --angle-root /tmp/angle-$COMMIT \
+       --args tools/args.win_x64.gn --gn-out out/windows \
+       --out /tmp/angle_desc_windows.json
+   tools/gn_desc.py --angle-root /tmp/angle-$COMMIT \
+       --args tools/args.win_x64.gn --target-cpu arm64 \
+       --gn-out out/windows_arm64 \
+       --out /tmp/angle_desc_windows_arm64.json
    ```
 
 3. Copy the previous version directory to the new version, without its
@@ -121,12 +141,16 @@ No ANGLE checkout, depot_tools or compiler.
 
 4. Generate the overlay; this also writes the `http_file` rules into both
    copies of `MODULE.bazel`, formats `BUILD.bazel` and refreshes the
-   `overlay` hashes in `source.json`:
+   `overlay` hashes in `source.json`. `--parity` stops the script if Windows
+   arm64 does not translate to the same rules as x64:
 
    ```sh
    tools/gn_to_bazel.py \
        --platform linux_x64=/tmp/angle_desc_linux_x64.json=//out/linux_x64 \
        --platform macos=/tmp/angle_desc_macos.json=//out/macos \
+       --platform windows=/tmp/angle_desc_windows.json=//out/windows \
+       --parity \
+       windows=/tmp/angle_desc_windows_arm64.json=//out/windows_arm64 \
        --angle-root /tmp/angle-$COMMIT \
        --commit $COMMIT --commit-date "$DATE" --commit-position $POSITION \
        --out <version>/overlay \
@@ -142,5 +166,6 @@ No ANGLE checkout, depot_tools or compiler.
 The script stops, and says what to do, when the new revision needs a decision:
 a dependency outside ANGLE that `EXTERNAL_DEPS` does not know, a GN action
 other than the two above, or a change in the two Chromium targets that the
-build file has its own rules for (the zlib wrapper and the allocator). When `DEPS` moves `third_party/vulkan_memory_allocator`, add
-a version of that module first (see its `README.md`).
+build file has its own rules for (the zlib wrapper and the allocator). When
+`DEPS` moves `third_party/vulkan_memory_allocator`, add a version of that
+module first (see its `README.md`).

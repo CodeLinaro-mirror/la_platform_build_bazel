@@ -28,7 +28,9 @@ archive alone. From the revisions that ANGLE's DEPS file pins, it fetches
 writes build/config/gclient_args.gni the way gclient does, and runs
 `gn gen` and `gn desc`. Nothing is compiled, so no compiler, sysroot or
 other binary dependency is needed; the args file has to switch off what
-would look for them (see args.linux_x64.gn).
+would look for them (see args.linux_x64.gn). For a macOS or Windows target,
+placeholders stand in for the files of Xcode or of Visual Studio and the
+Windows SDK that gn looks at (see prepare_cross_os_stubs).
 
 Runs on Linux x64. Network use: anonymous HTTPS GET to the googlesource.com
 hosts named in DEPS and to chrome-infra-packages.appspot.com (gn).
@@ -37,6 +39,7 @@ hosts named in DEPS and to chrome-infra-packages.appspot.com (gn).
 import argparse
 import base64
 import io
+import json
 import os
 import plistlib
 import re
@@ -180,55 +183,121 @@ class Deps:
 SCRIPT_EXECUTABLE = "--script-executable=" + sys.executable
 
 
-def prepare_cross_os_stubs(angle_root, args_text):
-    """Creates minimal metadata stubs when describing non-Linux targets on Linux.
+# Placeholder for Visual Studio and the Windows SDK, inside the ANGLE tree.
+WIN_TOOLCHAIN_DIR = "build/win_toolchain_stub"
+WIN_CPUS = ("x86", "x64", "arm64")
 
-    Nothing is compiled during `gn gen` / `gn desc`, so only the version plist
-    files that Chromium's GN SDK probe reads are needed for macOS.
+
+def gn_arg(args_text, name):
+    """The string value that the args file gives to name, or None."""
+    match = re.search(r'^\s*%s\s*=\s*"([^"]*)"' % re.escape(name), args_text,
+                      re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def write_plist(path, content):
+    if not os.path.isfile(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            plistlib.dump(content, f)
+
+
+def touch(path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a"):
+        pass
+
+
+def prepare_mac_stubs(angle_root):
+    """The two version files of Xcode that Chromium's SDK probe reads."""
+    xcode_dir = os.path.join(angle_root, "build", "mac_files",
+                             "xcode_binaries", "Contents")
+    write_plist(
+        os.path.join(xcode_dir, "version.plist"),
+        {"CFBundleShortVersionString": "26.5", "ProductBuildVersion": "25F70"})
+    write_plist(
+        os.path.join(xcode_dir, "Developer", "Platforms", "MacOSX.platform",
+                     "Developer", "SDKs", "MacOSX.sdk", "System", "Library",
+                     "CoreServices", "SystemVersion.plist"),
+        {"ProductVersion": "26.5", "ProductBuildVersion": "25F70"})
+
+
+def prepare_win_stubs(angle_root):
+    """A placeholder for the toolchain package that gclient gets on Windows.
+
+    Chromium's build/vs_toolchain.py and build/toolchain/win/
+    setup_toolchain.py locate Visual Studio and the Windows SDK through
+    build/win_toolchain.json and <sdk>/bin/SetEnv.<cpu>.json, and want the
+    directories named there, and cl.exe, to exist. vs_toolchain.py also
+    copies run-time DLLs next to the build; gn_gen() adds an empty file for
+    each one it asks for. Returns the placeholder directory.
     """
-    match = re.search(r'^\s*target_os\s*=\s*"([^"]+)"', args_text, re.MULTILINE)
-    target_os = match.group(1) if match else "linux"
+    build = os.path.join(angle_root, "build")
+    stub = os.path.join(angle_root, WIN_TOOLCHAIN_DIR)
+    # The Visual Studio version that this revision of vs_toolchain.py
+    # expects of the package: the first one it lists.
+    version = subprocess.run(
+        [sys.executable, "-c", "import vs_toolchain; "
+         "print(next(iter(vs_toolchain.MSVS_VERSIONS)))"],
+        cwd=build, capture_output=True, text=True, check=True).stdout.strip()
+    with open(os.path.join(build, "win_toolchain.json"), "w") as f:
+        json.dump({"path": stub, "version": version, "win_sdk": stub,
+                   "wdk": stub,
+                   "runtime_dirs": [os.path.join(stub, "runtime")] * 3}, f)
+    # Paths are relative to the placeholder; every key is required.
+    env = {"env": {"VSINSTALLDIR": [["."]], "PATH": [["bin"]],
+                   "INCLUDE": [["include"]], "LIB": [["lib"]]}}
+    for directory in ("bin", "include", "lib",
+                      # Where the arm64 run-time DLLs are looked for.
+                      "VC/Redist/MSVC/14.0"):
+        os.makedirs(os.path.join(stub, directory), exist_ok=True)
+    for cpu in WIN_CPUS:
+        with open(os.path.join(stub, "bin", "SetEnv.%s.json" % cpu), "w") as f:
+            json.dump(env, f)
+    touch(os.path.join(stub, "bin", "cl.exe"))
+    # Normally written by a gclient hook; only the link time stamp, which
+    # gn_to_bazel.py does not take over, depends on it.
+    committime = os.path.join(build, "util", "LASTCHANGE.committime")
+    if not os.path.isfile(committime):
+        with open(committime, "w") as f:
+            f.write("0")
+    return stub
+
+
+def prepare_cross_os_stubs(angle_root, args_text):
+    """Placeholders for the SDK of a target OS other than Linux.
+
+    Nothing is compiled during `gn gen` and `gn desc`, so only the files
+    that Chromium's GN scripts read or copy are needed. Returns the
+    directory in which gn_gen() may create further empty files, or None.
+    """
+    target_os = gn_arg(args_text, "target_os") or "linux"
     if target_os == "mac" and sys.platform != "darwin":
-        xcode_dir = os.path.join(angle_root, "build", "mac_files", "xcode_binaries")
-        version_plist = os.path.join(xcode_dir, "Contents", "version.plist")
-        if not os.path.isfile(version_plist):
-            os.makedirs(os.path.dirname(version_plist), exist_ok=True)
-            with open(version_plist, "wb") as f:
-                plistlib.dump(
-                    {
-                        "CFBundleShortVersionString": "26.5",
-                        "ProductBuildVersion": "25F70",
-                    },
-                    f,
-                )
-        sys_ver_plist = os.path.join(
-            xcode_dir,
-            "Contents",
-            "Developer",
-            "Platforms",
-            "MacOSX.platform",
-            "Developer",
-            "SDKs",
-            "MacOSX.sdk",
-            "System",
-            "Library",
-            "CoreServices",
-            "SystemVersion.plist",
-        )
-        if not os.path.isfile(sys_ver_plist):
-            os.makedirs(os.path.dirname(sys_ver_plist), exist_ok=True)
-            with open(sys_ver_plist, "wb") as f:
-                plistlib.dump(
-                    {
-                        "ProductVersion": "26.5",
-                        "ProductBuildVersion": "25F70",
-                    },
-                    f,
-                )
+        prepare_mac_stubs(angle_root)
+    elif target_os == "win" and sys.platform != "win32":
+        return prepare_win_stubs(angle_root)
+    return None
 
 
-def gn_gen(deps, gn, out_dir, limit):
-    """Runs `gn gen`, fetching each file it cannot find, until it succeeds."""
+def missing_stub_file(output, stub_dir):
+    """The file inside stub_dir that a script run by gn could not find."""
+    if not stub_dir:
+        return None
+    match = (re.search(r"No such file or directory: '([^']+)'", output)
+             or re.search(r'not found in "([^"]+)"', output))
+    if not match or not os.path.isabs(match.group(1)):
+        return None
+    path = os.path.normpath(match.group(1))
+    inside = os.path.commonpath([path, stub_dir]) == stub_dir
+    return path if inside and not os.path.exists(path) else None
+
+
+def gn_gen(deps, gn, out_dir, limit, stub_dir=None):
+    """Runs `gn gen` until it succeeds, providing each file it cannot find.
+
+    A missing BUILD.gn or .gni file is fetched; a missing file of stub_dir
+    is created empty.
+    """
     command = [gn, "gen", out_dir, SCRIPT_EXECUTABLE]
     for _ in range(limit):
         result = subprocess.run(command, cwd=deps.root, capture_output=True,
@@ -237,6 +306,11 @@ def gn_gen(deps, gn, out_dir, limit):
         if result.returncode == 0:
             print(output.strip().splitlines()[-1])
             return
+        stub_file = missing_stub_file(output, stub_dir)
+        if stub_file:
+            touch(stub_file)
+            print("added empty %s" % os.path.relpath(stub_file, deps.root))
+            continue
         missing = (re.search(r'I resolved this to "([^"]+)"', output)
                    or re.search(r'Unable to load "([^"]+)"', output))
         if not missing:
@@ -246,7 +320,7 @@ def gn_gen(deps, gn, out_dir, limit):
         except (ValueError, urllib.error.HTTPError) as error:
             sys.exit("gn gen needs a file that cannot be fetched (%s):\n%s"
                      % (error, output))
-    sys.exit("gn gen still fails after fetching %d files." % limit)
+    sys.exit("gn gen still fails after providing %d files." % limit)
 
 
 def main():
@@ -261,8 +335,12 @@ def main():
     parser.add_argument("--gn-out", default="out/bazel",
                         help="GN build directory inside the source tree; "
                         "pass the same to gn_to_bazel.py as //<gn-out>")
+    parser.add_argument("--target-cpu",
+                        help="describe this CPU instead of the target_cpu "
+                        "of the args file, e.g. arm64: for the --parity "
+                        "check of gn_to_bazel.py")
     parser.add_argument("--max-files", type=int, default=100,
-                        help="stop after fetching this many single files")
+                        help="stop after providing this many single files")
     args = parser.parse_args()
 
     deps = Deps(os.path.abspath(args.angle_root))
@@ -277,10 +355,18 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     with open(args.args) as src:
         args_text = src.read()
-    prepare_cross_os_stubs(deps.root, args_text)
+    if args.target_cpu:
+        args_text, count = re.subn(
+            r'^(\s*target_cpu\s*=\s*)"[^"]*"',
+            lambda match: '%s"%s"' % (match.group(1), args.target_cpu),
+            args_text, flags=re.MULTILINE)
+        if count != 1:
+            sys.exit("--target-cpu needs exactly one target_cpu line in %s."
+                     % args.args)
+    stub_dir = prepare_cross_os_stubs(deps.root, args_text)
     with open(os.path.join(out_dir, "args.gn"), "w") as dst:
         dst.write(args_text)
-    gn_gen(deps, gn, args.gn_out, args.max_files)
+    gn_gen(deps, gn, args.gn_out, args.max_files, stub_dir)
 
     desc = subprocess.run([gn, "desc", args.gn_out, "//*", "--format=json",
                            SCRIPT_EXECUTABLE],
