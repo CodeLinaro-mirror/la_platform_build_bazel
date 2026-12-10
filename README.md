@@ -224,6 +224,20 @@ You can target a specific API level (`29..37`) in two ways:
     `https://developer.arm.com/...`.
   - Internally rewritten to GCS mirror via `downloader.cfg`. Fully functional in
     AOSP builds.
+- **LLVM Sources for TSAN Builds (`llvm_runtimes_src`)**:
+  - Linux x64 builds with `--config=tsan` link libc++ and libc++abi that are
+    compiled with ThreadSanitizer (`@clang_linux_x64//:libcxx_tsan`) rather
+    than the prebuilt ones. Their sources are the LLVM revision the clang
+    prebuilt is built from, compiled against the headers of the prebuilt.
+  - Only these builds download the archive: about 270 MB from
+    `https://github.com/llvm/llvm-project/archive/<revision>.tar.gz`, with no
+    GCS mirror yet.
+  - When updating clang, add the `Base revision` of its
+    `clang_source_info.md` and the sha256 of that archive to `_LLVM_SOURCES`
+    in [extensions/toolchain.bzl](extensions/toolchain.bzl), and compare the
+    sources in
+    [llvm_runtimes_src.BUILD](toolchains/cc/linux_clang/llvm_runtimes_src.BUILD)
+    with `llvm-ar t` of the prebuilt `libc++.a` and `libc++abi.a`.
 - **Xcode Command Line Tools**:
   - `hermetic-xcode/xcode_clt-26.4.1.0.1775747724-macos_sdk-26.4.tar.zst`
   - **AOSP Status**: Users rely on host tools or provide their own.

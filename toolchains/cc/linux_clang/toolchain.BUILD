@@ -108,14 +108,57 @@ cc_toolchain_config(
     toolchain_imports = _x64_imports,
 )
 
+# The "tsan" feature is only enabled in "dbg", or in "fastbuild" when
+# "generate_debug_symbols" (on by default) is not disabled; see
+# get_sanitizer_feature.
+config_setting(
+    name = "tsan_dbg",
+    values = {
+        "compilation_mode": "dbg",
+        "features": "tsan",
+    },
+)
+
+config_setting(
+    name = "tsan_fastbuild",
+    values = {
+        "compilation_mode": "fastbuild",
+        "features": "tsan",
+    },
+)
+
+config_setting(
+    name = "no_generate_debug_symbols",
+    values = {
+        "features": "-generate_debug_symbols",
+    },
+)
+
+alias(
+    name = "_x64_libcxx_tsan_fastbuild",
+    actual = select({
+        ":no_generate_debug_symbols": "@clang_linux_x64//:libcxx",
+        "//conditions:default": "@clang_linux_x64//:libcxx_tsan",
+    }),
+    visibility = ["//visibility:private"],
+)
+
+# TSAN builds link a libc++ that is instrumented as well. Its headers are the
+# ones of the prebuilt libc++, so only the runtime libraries differ.
+_x64_runtime_imports = select({
+    ":tsan_dbg": ["@clang_linux_x64//:libcxx_tsan"],
+    ":tsan_fastbuild": [":_x64_libcxx_tsan_fastbuild"],
+    "//conditions:default": ["@clang_linux_x64//:libcxx"],
+})
+
 cc_toolchain_dynamic_runtime(
     name = "x64_dynamic_runtime",
-    libs = _x64_imports,
+    libs = _x64_runtime_imports,
 )
 
 cc_toolchain_static_runtime(
     name = "x64_static_runtime",
-    libs = _x64_imports,
+    libs = _x64_runtime_imports,
 )
 
 cc_toolchain(
