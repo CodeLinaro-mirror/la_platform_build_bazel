@@ -158,6 +158,35 @@ gcs_archive(
     url = "gs://emu-next-bazel/sys-img/dl.google.com/google_apis_playstore/x86_64-playstore-ps16k-37.0_r08.zip",
 )
 
+# API 37.2 (26Q4-emu-release) system images and CTS archives.
+gcs_archive(
+    name = "sysimg-android-37.2-arm64-v8a",
+    build_file_content = _generic_build,
+    sha256 = "c07cde4404044fd360eb57858011505da5a894557db96a7a3cd73e49d600e0c6",
+    url = "gs://emu-next-bazel/ab/git_26Q4-emu-release/sdk_gphone16k_arm64-userdebug/17169271/sdk-repo-linux-system-images-17169271.zip",
+)
+
+gcs_archive(
+    name = "sysimg-android-37.2-x86_64",
+    build_file_content = _generic_build,
+    sha256 = "154db44136d3e957fdafbd1f71ed9de510cd1e177d1e20066429f61b7f304024",
+    url = "gs://emu-next-bazel/ab/git_26Q4-emu-release/sdk_gphone16k_x86_64-userdebug/17169271/sdk-repo-linux-system-images-17169271.zip",
+)
+
+gcs_archive(
+    name = "cts-android-37.2-arm64",
+    build_file_content = _generic_build,
+    sha256 = "e13dd2fd7ae3eb4f3c60e0a5170168aff6058c4a9a90698e6a5120b444691a8b",
+    url = "gs://emu-next-bazel/ab/git_26Q4-emu-release/test_suites_arm64/17169271/android-cts.zip",
+)
+
+gcs_archive(
+    name = "cts-android-37.2-x86-64",
+    build_file_content = _generic_build,
+    sha256 = "5794e30a3bcdb97312b6309ae85f48d7fb0f8375eebd055a2b890f4befa7f646",
+    url = "gs://emu-next-bazel/ab/git_26Q4-emu-release/test_suites_x86_64/17169271/android-cts.zip",
+)
+
 # Trunk-release system images (keep BEGIN/END markers intact for
 # build/bazel/utils/update_sysimage_trunk.py).
 # BEGIN sysimg-trunk-release-arm64
