@@ -10,12 +10,16 @@ _BAZEL_WINDOWS_URL = "https://releases.bazel.build/9.3.2/release/bazel-9.3.2-win
 _BAZEL_WINDOWS_SHA256 = "f395acbf1e6ffa714ef2da9e65403b0633f7cab8db2df90fe3a1ac89bab6ba2e"
 
 # The LLVM revision each clang prebuilt is built from ("Base revision" in its
-# clang_source_info.md) and the sha256 of the GitHub source archive of that
-# revision. TSAN builds compile libc++ from these sources.
+# clang_source_info.md) and the sha256 digests of its source archives:
+# - gcs_sha256: trimmed archive in gs://emu-next-bazel/llvm/llvm-runtimes-<commit>.tar.gz
+#   (used for internal builds when MULTISOURCE_REPO_TYPE != "aosp").
+# - github_sha256: full upstream GitHub archive (used for --config=aosp builds).
+# TSAN builds compile libc++ and libc++abi from these sources.
 _LLVM_SOURCES = {
     "clang-r614150": {
         "commit": "2cf353b5e8560723409f3f9164bddec76f499963",
-        "sha256": "788f12a7f8a8b61e585db8dfc4f113c7838814d5c4f4b73b1e8ac27091800f93",
+        "gcs_sha256": "902135ac4c9c893f51f680f9140e52c00f25e6b95f8c652b15fce0d6104d0e7b",
+        "github_sha256": "788f12a7f8a8b61e585db8dfc4f113c7838814d5c4f4b73b1e8ac27091800f93",
     },
 }
 
@@ -91,17 +95,21 @@ def _toolchain_impl(ctx):
             path = "{}/windows-x86/{}".format(clang_tag.root_path, tool_versions["clang"]),
         )
 
+        llvm_source = _LLVM_SOURCES.get(tool_versions["clang"], {})
+        use_gcs_mirror = ctx.getenv("MULTISOURCE_REPO_TYPE", "goog") != "aosp"
         llvm_runtimes_source_repository(
             name = "llvm_runtimes_src",
             build_file = "//toolchains/cc/linux_clang:llvm_runtimes_src.BUILD",
             clang_source_info = "@clang_linux_x64//:clang_source_info.md",
             clang_version = tool_versions["clang"],
+            commit = llvm_source.get("commit", ""),
             paths = [
                 "libc",
                 "libcxx/src",
                 "libcxxabi/src",
             ],
-            **_LLVM_SOURCES.get(tool_versions["clang"], {})
+            sha256 = llvm_source.get("gcs_sha256" if use_gcs_mirror else "github_sha256", ""),
+            use_gcs_mirror = use_gcs_mirror,
         )
 
         overlay_repository(

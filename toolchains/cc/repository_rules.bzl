@@ -285,30 +285,44 @@ windows_sdk_repository = repository_rule(
     },
 )
 
+_GCS_LLVM_RUNTIMES_URL = "https://storage.googleapis.com/emu-next-bazel/llvm/llvm-runtimes-{}.tar.gz"
+_GITHUB_LLVM_ARCHIVE_URL = "https://github.com/llvm/llvm-project/archive/{}.tar.gz"
+
 def _llvm_runtimes_source_repository_impl(repo_ctx):
     """Extracts parts of the LLVM source tree a clang prebuilt is built from."""
     clang = repo_ctx.attr.clang_version
     commit = repo_ctx.attr.commit
     sha256 = repo_ctx.attr.sha256
     if not commit or not sha256:
-        fail("No LLVM sources (commit and sha256) are pinned for {}, which sanitizer builds need to build libc++. Add them to _LLVM_SOURCES in extensions/toolchain.bzl.".format(clang))
+        sha256_key = "gcs_sha256" if repo_ctx.attr.use_gcs_mirror else "github_sha256"
+        fail("No LLVM sources (commit and {}) are pinned for {}, which sanitizer builds need to build libc++. Add them to _LLVM_SOURCES in extensions/toolchain.bzl.".format(sha256_key, clang))
     if "Base revision: [{}]".format(commit) not in repo_ctx.read(repo_ctx.attr.clang_source_info):
         fail("LLVM {} is not the base revision in the clang_source_info.md of {}. Fix _LLVM_SOURCES in extensions/toolchain.bzl.".format(commit, clang))
 
-    # The archive holds all of LLVM; only keep what is built.
-    archive = "llvm-project.tar.gz"
-    repo_ctx.download(
-        url = "https://github.com/llvm/llvm-project/archive/{}.tar.gz".format(commit),
-        output = archive,
-        sha256 = sha256,
-    )
-    for path in repo_ctx.attr.paths:
-        repo_ctx.extract(
-            archive,
-            output = path,
-            strip_prefix = "llvm-project-{}/{}".format(commit, path),
+    if repo_ctx.attr.use_gcs_mirror:
+        # Internal builds download the pre-trimmed archive directly from GCS.
+        repo_ctx.download_and_extract(
+            url = _GCS_LLVM_RUNTIMES_URL.format(commit),
+            sha256 = sha256,
         )
-    repo_ctx.delete(archive)
+        for path in repo_ctx.attr.paths:
+            if not repo_ctx.path(path).exists:
+                fail("Expected directory '{}' missing from trimmed LLVM runtimes archive for {} (commit {}).".format(path, clang, commit))
+    else:
+        # AOSP builds download the full GitHub archive and keep only what is built.
+        archive = "llvm-project.tar.gz"
+        repo_ctx.download(
+            url = _GITHUB_LLVM_ARCHIVE_URL.format(commit),
+            output = archive,
+            sha256 = sha256,
+        )
+        for path in repo_ctx.attr.paths:
+            repo_ctx.extract(
+                archive,
+                output = path,
+                strip_prefix = "llvm-project-{}/{}".format(commit, path),
+            )
+        repo_ctx.delete(archive)
     create_build_file(repo_ctx.attr.build_file, repo_ctx)
     create_repo_file(repo_ctx)
     return repo_ctx.repo_metadata(reproducible = True)
@@ -336,11 +350,16 @@ llvm_runtimes_source_repository = repository_rule(
             doc = "The LLVM revision the clang prebuilt is based on.",
         ),
         "paths": attr.string_list(
-            doc = "The directories of the LLVM source tree to extract.",
+            doc = "The directories of the LLVM source tree to extract or verify.",
             mandatory = True,
         ),
         "sha256": attr.string(
-            doc = "The sha256 of the GitHub source archive of the commit.",
+            doc = "The sha256 of the selected LLVM source archive.",
+        ),
+        "use_gcs_mirror": attr.bool(
+            doc = "If True, download the pre-trimmed archive from the internal " +
+                  "GCS mirror instead of extracting from the public GitHub archive.",
+            default = True,
         ),
     },
 )
