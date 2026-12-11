@@ -8,17 +8,17 @@ TOOL_VERSIONS = {
 
 bazel_dep(name = "goldfish_build", version = "0.0.3")
 bazel_dep(name = "platforms", version = "1.1.0")
-bazel_dep(name = "bazel_skylib", version = "1.9.0")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "bazel_lib", version = "3.7.0")
 bazel_dep(name = "bazel_jar_jar", version = "0.1.12")
-bazel_dep(name = "apple_support", version = "2.3.0")
+bazel_dep(name = "apple_support", version = "2.9.1")
 
 # rules_android is used by rules_kotlin and rules_jvm_external so we must override it here.
 bazel_dep(name = "rules_android", version = "0.7.1.aemu")
 bazel_dep(name = "rules_license", version = "1.0.0")
 bazel_dep(name = "rules_pkg", version = "1.1.0")
 bazel_dep(name = "rules_gcs", version = "1.0.1")
-bazel_dep(name = "rules_cc", version = "0.2.22.aemu")
+bazel_dep(name = "rules_cc", version = "0.2.26")
 bazel_dep(name = "rules_nasm", version = "0.5.0")
 bazel_dep(name = "rules_python", version = "1.8.4")
 bazel_dep(name = "rules_shell", version = "0.8.0")
@@ -34,7 +34,7 @@ bazel_dep(name = "rules_proto", version = "7.1.0")
 
 # Note that the protobuf version must be compatible (the same) as the one used
 # by rules_android (currently used by @goldfish)
-bazel_dep(name = "protobuf", version = "35.1")
+bazel_dep(name = "protobuf", version = "36.2")
 bazel_dep(name = "with_cfg.bzl", version = "0.14.1")
 
 python = use_extension("@rules_python//python/extensions:python.bzl", "python")

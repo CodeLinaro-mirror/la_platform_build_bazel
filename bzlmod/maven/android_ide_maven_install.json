@@ -12,29 +12,29 @@
     "com.android.tools:common": -1991932343,
     "com.android.tools:repository": -1112103798,
     "com.android.tools:sdk-common": 1632481910,
-    "com.google.protobuf:protobuf-java": -559925028,
-    "com.google.protobuf:protobuf-java-util": 202385887,
+    "com.google.protobuf:protobuf-java": 130636446,
+    "com.google.protobuf:protobuf-java-util": 892947361,
     "repositories": 1670674627
   },
   "__RESOLVED_ARTIFACTS_HASH": {
-    "com.android.tools.analytics-library:protos": 340638805,
-    "com.android.tools.analytics-library:shared": 1385428932,
-    "com.android.tools.analytics-library:tracker": 28961221,
-    "com.android.tools.build:aapt2-proto": 1986402205,
+    "com.android.tools.analytics-library:protos": -626202099,
+    "com.android.tools.analytics-library:shared": -923508258,
+    "com.android.tools.analytics-library:tracker": -974049083,
+    "com.android.tools.build:aapt2-proto": 404460373,
     "com.android.tools.build:apksig": 89921474,
     "com.android.tools.build:apkzlib": -399001659,
-    "com.android.tools.build:builder": 480352956,
+    "com.android.tools.build:builder": 686861052,
     "com.android.tools.build:builder-model": 841662613,
-    "com.android.tools.build:builder-test-api": -1237571394,
-    "com.android.tools.build:manifest-merger": 1899146332,
-    "com.android.tools.ddms:ddmlib": 1019635831,
+    "com.android.tools.build:builder-test-api": -589143010,
+    "com.android.tools.build:manifest-merger": 434170316,
+    "com.android.tools.ddms:ddmlib": 513349295,
     "com.android.tools.layoutlib:layoutlib-api": 675630219,
     "com.android.tools:annotations": -307747663,
     "com.android.tools:common": -624541941,
     "com.android.tools:dvlib": 923971108,
-    "com.android.tools:repository": -2002529977,
-    "com.android.tools:sdk-common": 468733379,
-    "com.android.tools:sdklib": -1238899582,
+    "com.android.tools:repository": 1106049711,
+    "com.android.tools:sdk-common": 186930619,
+    "com.android.tools:sdklib": 438288710,
     "com.android:signflinger": 1795623508,
     "com.android:zipflinger": -1648505363,
     "com.google.code.findbugs:jsr305": 870839855,
@@ -45,8 +45,8 @@
     "com.google.guava:listenablefuture": 1079558157,
     "com.google.j2objc:j2objc-annotations": 880287147,
     "com.google.jimfs:jimfs": 500549835,
-    "com.google.protobuf:protobuf-java": 911577887,
-    "com.google.protobuf:protobuf-java-util": 728459776,
+    "com.google.protobuf:protobuf-java": -1812001120,
+    "com.google.protobuf:protobuf-java-util": -130366080,
     "com.googlecode.json-simple:json-simple": 1175914653,
     "com.squareup:javawriter": 1260780548,
     "com.sun.activation:javax.activation": 833641300,
@@ -258,15 +258,15 @@
     },
     "com.google.protobuf:protobuf-java": {
       "shasums": {
-        "jar": "a4345ba2aa009912ff6f90467fea2d104605256b72c50840d75f13256638a472"
+        "jar": "0773e72eaf375e1285df330575bfec5bda5da674d544d0e142a17f89c8f754da"
       },
-      "version": "4.35.1"
+      "version": "4.36.2"
     },
     "com.google.protobuf:protobuf-java-util": {
       "shasums": {
-        "jar": "ed75aaf651a243a943ae73413acf96cb4b02fdae14a11ae05c8e66a4489e23f3"
+        "jar": "b67a109066cf06f60bb447a6cbcc6709b94d1a5a41ced84330d68e8023e8e0c5"
       },
-      "version": "4.35.1"
+      "version": "4.36.2"
     },
     "com.googlecode.json-simple:json-simple": {
       "shasums": {

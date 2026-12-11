@@ -1,0 +1,11 @@
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -16,7 +16,7 @@
+ 
+ module(
+     name = "abseil-cpp",
+-    version = "20260817.0",
++    version = "20260817.0.aemu",
+ )
+ 
+ cc_configure = use_extension(
