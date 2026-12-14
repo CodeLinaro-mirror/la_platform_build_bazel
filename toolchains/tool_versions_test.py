@@ -30,13 +30,17 @@ class TestVersion(unittest.TestCase):
         self.assertIn(
             clang_version,
             llvm_sources,
-            "Add the LLVM base revision and archive sha256 for %s to "
-            "_LLVM_SOURCES in extensions/toolchain.bzl." % clang_version,
+            "Add the LLVM base revision and archive sha256s (gcs_sha256, "
+            "github_sha256) for %s to _LLVM_SOURCES in "
+            "extensions/toolchain.bzl." % clang_version,
         )
         entry = llvm_sources[clang_version]
-        self.assertEqual(set(entry.keys()), {"commit", "sha256"})
+        self.assertEqual(
+            set(entry.keys()), {"commit", "gcs_sha256", "github_sha256"}
+        )
         self.assertRegex(entry["commit"], r"^[0-9a-f]{40}$")
-        self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
+        self.assertRegex(entry["gcs_sha256"], r"^[0-9a-f]{64}$")
+        self.assertRegex(entry["github_sha256"], r"^[0-9a-f]{64}$")
 
 
 class TokenState(enum.Enum):

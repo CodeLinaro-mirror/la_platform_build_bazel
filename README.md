@@ -229,13 +229,36 @@ You can target a specific API level (`29..37`) in two ways:
     compiled with ThreadSanitizer (`@clang_linux_x64//:libcxx_tsan`) rather
     than the prebuilt ones. Their sources are the LLVM revision the clang
     prebuilt is built from, compiled against the headers of the prebuilt.
-  - Only these builds download the archive: about 270 MB from
-    `https://github.com/llvm/llvm-project/archive/<revision>.tar.gz`, with no
-    GCS mirror yet.
-  - When updating clang, add the `Base revision` of its
-    `clang_source_info.md` and the sha256 of that archive to `_LLVM_SOURCES`
-    in [extensions/toolchain.bzl](extensions/toolchain.bzl), and compare the
-    sources in
+  - Only these builds download the archive:
+    - **Internal builds (`MULTISOURCE_REPO_TYPE != "aosp"`, default `goog`):**
+      downloads a ~7.4 MiB trimmed archive containing only `libc/`,
+      `libcxx/src/`, and `libcxxabi/src/` at the archive root from
+      `gs://emu-next-bazel/llvm/llvm-runtimes-<revision>.tar.gz` (avoiding
+      GitHub download flakiness and non-deterministic archive checksums).
+    - **AOSP builds (`--config=aosp` / `MULTISOURCE_REPO_TYPE=aosp`):**
+      falls back to the public ~270 MB GitHub archive at
+      `https://github.com/llvm/llvm-project/archive/<revision>.tar.gz` and
+      extracts `libc`, `libcxx/src`, and `libcxxabi/src` with `strip_prefix`.
+  - When updating clang, find the `Base revision` (`<rev>`) in the new
+    prebuilt's `clang_source_info.md`, build and upload the trimmed GCS
+    archive:
+    ```bash
+    git init llvm-src && cd llvm-src
+    git fetch --depth=1 --filter=blob:none \
+      https://android.googlesource.com/toolchain/llvm-project <rev>
+    git sparse-checkout set --cone libc libcxx/src libcxxabi/src
+    git checkout FETCH_HEAD
+    tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 \
+      --numeric-owner -cf - libc libcxx/src libcxxabi/src \
+      | gzip -9n > llvm-runtimes-<rev>.tar.gz
+    sha256sum llvm-runtimes-<rev>.tar.gz
+    gcloud storage cp llvm-runtimes-<rev>.tar.gz \
+      gs://emu-next-bazel/llvm/llvm-runtimes-<rev>.tar.gz
+    ```
+    Then add `commit`, `gcs_sha256`, and `github_sha256` (the sha256 of
+    `https://github.com/llvm/llvm-project/archive/<rev>.tar.gz`) to
+    `_LLVM_SOURCES` in [extensions/toolchain.bzl](extensions/toolchain.bzl), and
+    compare the sources in
     [llvm_runtimes_src.BUILD](toolchains/cc/linux_clang/llvm_runtimes_src.BUILD)
     with `llvm-ar t` of the prebuilt `libc++.a` and `libc++abi.a`.
 - **Xcode Command Line Tools**:
