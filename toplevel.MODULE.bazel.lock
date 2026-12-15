@@ -602,8 +602,6 @@
     "https://bcr.bazel.build/modules/tar.bzl/0.5.1/MODULE.bazel": "7c2eb3dcfc53b0f3d6f9acdfd911ca803eaf92aadf54f8ca6e4c1f3aee288351",
     "https://bcr.bazel.build/modules/tcmalloc/0.0.0-20250927-12f2552/MODULE.bazel": "b702a6b6806b1041d84918c5098b765b204261647f8cb3e75e0f439106b65ddd",
     "https://bcr.bazel.build/modules/tcmalloc/0.0.0-20250927-12f2552/source.json": "a6f5da61dd65e3f2f7380b4f52dd4b0f771a5b6ba9db7b46be7c28c52bc7af58",
-    "https://bcr.bazel.build/modules/tink_cc/3.0.0/MODULE.bazel": "70ed8ce3f1396e06aa7ea7a4490e0fbb88ce76fa15ea66ccec053838acf12803",
-    "https://bcr.bazel.build/modules/tink_cc/3.0.0/source.json": "617826d8514403468227a234fc2e7d7fc50a334b7432d30d957409cb04ff8652",
     "https://bcr.bazel.build/modules/tinygltf/2.9.6.bcr.1/MODULE.bazel": "e0367a1216c87dec72442e62123dc4e332bb3d233c226d01d17e6ce9c077259a",
     "https://bcr.bazel.build/modules/tinygltf/2.9.6.bcr.1/source.json": "6b06b833e74a81635bf20adffea0e1307d89a7b86900621c7b857bb07e2378ac",
     "https://bcr.bazel.build/modules/tinyobjloader/2.0.0-rc1.bcr.1/MODULE.bazel": "27636762ea09083a323c983dbaf4bc9110f764dc26409c5a14712fbccbc9e53f",

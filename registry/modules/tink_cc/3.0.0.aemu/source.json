@@ -1,0 +1,10 @@
+{
+    "url": "https://github.com/tink-crypto/tink-cc/releases/download/v3.0.0/tink-cc-3.0.0.zip",
+    "integrity": "sha256-tIcn27f7td7v7fJoPgHpfWdLU1HFwlf2odkqzVEcA+c=",
+    "strip_prefix": "tink-cc-3.0.0",
+    "patch_strip": 1,
+    "patches": {
+        "module_dot_bazel_version.patch": "sha256-BCdKMOX4lxBB+EtVkIO5/DVbbzTeReNm7eBzdV3K0mY=",
+        "ml_dsa_jwk_set_converter.patch": "sha256-1E5rhTCyj7xUSvdFsEyyHesPmGFiLSukcoqwXtgUtXM="
+    }
+}
