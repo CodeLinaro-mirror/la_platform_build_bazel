@@ -803,7 +803,7 @@
     },
     "@@goldfish_build+//extensions:multisource_repo.bzl%multisource_repo": {
       "general": {
-        "bzlTransitiveDigest": "9KzGNiyIHTQWlj8YJkSVwRwXS+x+qyOsqg5/B6/RQyo=",
+        "bzlTransitiveDigest": "DMkiXCl5Z4rzVSMxw+Bp3jiCCGOo83vJDBiKTq2IjQA=",
         "usagesDigest": "ub8aK//m32vK2DWYmm402aQVRBxbK+xPsg5gLA9ShlY=",
         "recordedInputs": [
           "REPO_MAPPING:goldfish_build+,bazel_tools bazel_tools",
@@ -917,6 +917,17 @@
               "url": "gs://emu-next-bazel/sys-img/dl.google.com/google_apis/arm64-v8a-26_r03.zip",
               "sha256": "d004708c0792c97ded8f7f9f8d341eac9534437b3dcd1b9b4b7f5589b35203d3",
               "build_file_content": "load(\n    \"@goldfish_build//toolchains/cc:rules.bzl\",\n    \"sysroot\",\n)\n\npackage(default_visibility = [\"//visibility:public\"])\n\nsysroot(\n    name = \"system_image\",\n    all_files = glob([\"arm64-v8a/**\"]),\n    path = \"\",\n)\n\nsysroot(\n    name = \"systemimg\",\n    all_files = [\"arm64-v8a/system.img\"],\n    path = \"\",\n)\n\nfilegroup(\n    name = \"all_files\",\n    srcs = glob([\"**/*\"]),\n)\n",
+              "strip_prefix": "",
+              "patch_strip": 0,
+              "patches": []
+            }
+          },
+          "sysimg-android-27-x86": {
+            "repoRuleId": "@@rules_gcs+//gcs/private/repo_rules:gcs_archive.bzl%gcs_archive",
+            "attributes": {
+              "url": "gs://emu-next-bazel/sys-img/dl.google.com/google_apis/x86-27_r11.zip",
+              "sha256": "a333bd26c4e185831413236ad5aadcdf436041d4c044380e2ebbb714bc33414c",
+              "build_file_content": "load(\n    \"@goldfish_build//toolchains/cc:rules.bzl\",\n    \"sysroot\",\n)\n\npackage(default_visibility = [\"//visibility:public\"])\n\nsysroot(\n    name = \"system_image\",\n    all_files = glob([\"x86/**\"]),\n    path = \"\",\n)\n\nsysroot(\n    name = \"systemimg\",\n    all_files = [\"x86/system.img\"],\n    path = \"\",\n)\n\nfilegroup(\n    name = \"all_files\",\n    srcs = glob([\"**/*\"]),\n)\n",
               "strip_prefix": "",
               "patch_strip": 0,
               "patches": []
@@ -1389,6 +1400,17 @@
             "attributes": {
               "url": "gs://emu-next-bazel/xts_releases/android-cts-8.0_r26-linux_x86-arm.zip",
               "sha256": "e74e510dc9bc2e7792f353ee2c6c2c54d8dc08eef678ac4985d25b56f76f6f0d",
+              "build_file_content": "package(default_visibility = [\"//visibility:public\"])\nfilegroup(\n    name = \"all_files\",\n    srcs = glob([\"**/*\"]),\n)\n",
+              "strip_prefix": "",
+              "patch_strip": 0,
+              "patches": []
+            }
+          },
+          "cts-android-27-x86": {
+            "repoRuleId": "@@rules_gcs+//gcs/private/repo_rules:gcs_archive.bzl%gcs_archive",
+            "attributes": {
+              "url": "gs://emu-next-bazel/xts_releases/android-cts-8.1_r25-linux_x86-x86.zip",
+              "sha256": "10991ba302d87340e406697a54e6d9b0a23562a5e3cb091f47ee3d7dadebf4d5",
               "build_file_content": "package(default_visibility = [\"//visibility:public\"])\nfilegroup(\n    name = \"all_files\",\n    srcs = glob([\"**/*\"]),\n)\n",
               "strip_prefix": "",
               "patch_strip": 0,

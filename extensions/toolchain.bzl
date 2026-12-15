@@ -82,27 +82,7 @@ def _toolchain_impl(ctx):
             overlay_files = {"BUILD.bazel": "//toolchains/cc/linux_clang:gcc_lib.BUILD"},
         )
 
-        # Hermetic SDKs
-        gcs_archive(
-            name = "xcode_tools_hermetic",
-            build_file = "//toolchains/cc/mac_clang:xcode.BUILD",
-            sha256 = "f796d6fd69821e9312d28bb032b94cdc47c7d59c82b41102210d59c8899f70d3",
-            url = "gs://emu-next-bazel/hermetic-xcode/xcode_clt-26.4.1.0.1775747724-macos_sdk-26.4.tar.zst",
-        )
-        gcs_archive(
-            name = "vctools_hermetic",
-            build_file = "//toolchains/cc/windows_clang:vctools.BUILD",
-            sha256 = "91e742c5c664aec3e9d9c742077c7319439ffb55be35e68f0232a755e56bb821",
-            url = "gs://emu-next-bazel/hermetic-msvc/msvc_tools_14_50_35717_202610121913.zip",
-        )
-        gcs_archive(
-            name = "windows_sdk_hermetic",
-            build_file = "//toolchains/cc/windows_clang:sdk.BUILD",
-            sha256 = "6af8e86ac2cf13905a0d6dda3e51e2eb72a98d944458b3da42300814c67394f5",
-            url = "gs://emu-next-bazel/hermetic-msvc/windows_sdk_10_0_26100_0_202601231845.zip",
-        )
-
-        # Host SDKs
+        # Host or hermetic SDKs
         if ctx.os.name.lower().startswith("windows") and ctx.getenv("CC_ALLOW_HOST_SDK", "1") in ("1", "true"):
             msvc_tools_repository(
                 name = "vctools",
@@ -120,20 +100,23 @@ def _toolchain_impl(ctx):
                 overlay_files = {"BUILD.bazel": "//toolchains/cc/windows_clang:dism_adk.BUILD"},
             )
         else:
-            # dummy
-            overlay_repository(
+            gcs_archive(
                 name = "vctools",
-                overlay_files = {"BUILD.bazel": "//toolchains/cc/windows_clang:vctools.BUILD"},
+                build_file = "//toolchains/cc/windows_clang:vctools.BUILD",
+                sha256 = "b81eb4a39b7c60be1c2c30fbc1349e64e6877043a153ce9258c637879aa3d810",
+                url = "gs://emu-next-bazel/hermetic-msvc/msvc_tools_14.50.35717_202612042228.tar.zst",
             )
-            overlay_repository(
+            gcs_archive(
                 name = "windows_sdk",
-                overlay_files = {"BUILD.bazel": "//toolchains/cc/windows_clang:sdk.BUILD"},
+                build_file = "//toolchains/cc/windows_clang:sdk.BUILD",
+                sha256 = "9ac04c455e51202e0709ecbce621996d0e82c00131ce6816304ad4deebc88c5c",
+                url = "gs://emu-next-bazel/hermetic-msvc/windows_sdk_10.0.26100.18.tar.zst",
             )
             gcs_archive(
                 name = "dism_adk",
                 build_file = "//toolchains/cc/windows_clang:dism_adk.BUILD",
-                sha256 = "4baf8013556e402fc3c07584ba0ca6f92aedd5a191664b4d813eccc84884edc9",
-                url = "gs://emu-next-bazel/hermetic-msvc/windows_11_adk_dismapi_10.1.26100.9457.zip",
+                sha256 = "0be7ea15da5237bf172d56339a066a663cf38becdc33ca0dce352b896c60ec56",
+                url = "gs://emu-next-bazel/hermetic-msvc/windows_adk_dismapi_10.1.26100.9457.tar.zst",
             )
 
         if ctx.os.name.lower().startswith("mac") and ctx.getenv("CC_ALLOW_HOST_SDK", "1") in ("1", "true"):
@@ -141,18 +124,16 @@ def _toolchain_impl(ctx):
                 name = "xcode_tools",
                 build_file = "//toolchains/cc/mac_clang:xcode.BUILD",
                 sdk_versions = [
-                    "16.2",
-                    "16",
-                    "15",
                     "26",
                     "",
                 ],
             )
         else:
-            # dummy
-            overlay_repository(
+            gcs_archive(
                 name = "xcode_tools",
-                overlay_files = {"BUILD.bazel": "//toolchains/cc/mac_clang:xcode.BUILD"},
+                build_file = "//toolchains/cc/mac_clang:xcode.BUILD",
+                sha256 = "f796d6fd69821e9312d28bb032b94cdc47c7d59c82b41102210d59c8899f70d3",
+                url = "gs://emu-next-bazel/hermetic-xcode/xcode_clt-26.4.1.0.1775747724-macos_sdk-26.4.tar.zst",
             )
 
     java_tag = _get_singleton_tag(ctx.modules, "java")

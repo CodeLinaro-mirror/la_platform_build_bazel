@@ -64,13 +64,14 @@ DEFAULT_SYSTEM_IMAGE_ARCHIVES = {
 SYSTEM_IMAGE_ARCHIVES = [
     # API 24-28 guests lack CONFIG_VIRTIO_INPUT and exercise the legacy
     # goldfish-events ("qwerty2") input device. dl.google.com ships no
-    # google_apis x86_64 image for API 27 (x86 only), so 27 is arm64 only.
+    # google_apis x86_64 image for API 27, so 27 uses the 32-bit x86 image.
     ("24", "x86_64", "x86_64-24_r27.zip", "c59f44a064d702c20fd0a40262cd77d710ab1d36758e00f0c66632482de3c6a2"),
     ("24", "arm64-v8a", "arm64-v8a-24_r29.zip", "9587ca047b0f7334e6fe70380e4f99b3611805e8ab45f46e267d8b858e9a0939"),
     ("25", "x86_64", "x86_64-25_r18.zip", "f4a56029786c0c2ab5e9d33e30be9a9153edb5c3bfaed2f7289bbb84452ffa4a"),
     ("25", "arm64-v8a", "arm64-v8a-25_r20.zip", "08617b7edaa438d062a08bfb387632b33a75f7cabb6729b4803fa3dcef584332"),
     ("26", "x86_64", "x86_64-26_r16.zip", "cd19a220610518b107ba8bca5da16088bb07d5ffedb53106ca9caf9adda06a4d"),
     ("26", "arm64-v8a", "arm64-v8a-26_r03.zip", "d004708c0792c97ded8f7f9f8d341eac9534437b3dcd1b9b4b7f5589b35203d3"),
+    ("27", "x86", "x86-27_r11.zip", "a333bd26c4e185831413236ad5aadcdf436041d4c044380e2ebbb714bc33414c"),
     ("27", "arm64-v8a", "arm64-v8a-27_r03.zip", "2c2e9ad02de39a5278491dd2e132db36da543e3e12f323d4c4ff43f1726d327f"),
     ("28", "x86_64", "x86_64-28_r11.zip", "57fcdae393eac7dbe4bf854093e18d225ca7bfb9746321de70f01c5faa0c37ed"),
     ("28", "arm64-v8a", "arm64-v8a-28_r02.zip", "b71e924e08b18cb176b3466aa16f4b1f27778017f82223b70eac709a065ed706"),
@@ -119,13 +120,14 @@ PLAYSTORE_SYSTEM_IMAGE_ARCHIVES = [
 # (api_level, arch, filename, sha256)
 # Each entry defines `@cts-android-<api_level>-<arch>` (and `@cts-<arch>` for API 37).
 CTS_ARCHIVES = [
-    # API 24-28: there is no google_apis x86_64 system image for API 27, so only the arm64 CTS is listed.
+    # API 24-28. API 27 has no google_apis x86_64 system image, so it uses the x86 CTS.
     ("24", "x86-64", "android-cts-7.0_r33-linux_x86-x86.zip", "e1edd11016381a13ab628658eba8d3c73b630560fce730fcb5eef56977637079"),
     ("24", "arm64", "android-cts-7.0_r33-linux_x86-arm.zip", "32ab8840f789e2360b6451682b4063cb0c9279338d180fb6f3a7e24424294f22"),
     ("25", "x86-64", "android-cts-7.1_r29-linux_x86-x86.zip", "4a1ba365f7ddaec94f77e90816fe27227d8413f34601d642047b34d41bbdce26"),
     ("25", "arm64", "android-cts-7.1_r29-linux_x86-arm.zip", "965890115f2705445f38910acee4725f4b0854b5ab47da4bab103af653198986"),
     ("26", "x86-64", "android-cts-8.0_r26-linux_x86-x86.zip", "6a5708072cb1ddc4f7a89d9f09ebed0ee023122db78572a408b073413689e391"),
     ("26", "arm64", "android-cts-8.0_r26-linux_x86-arm.zip", "e74e510dc9bc2e7792f353ee2c6c2c54d8dc08eef678ac4985d25b56f76f6f0d"),
+    ("27", "x86", "android-cts-8.1_r25-linux_x86-x86.zip", "10991ba302d87340e406697a54e6d9b0a23562a5e3cb091f47ee3d7dadebf4d5"),
     ("27", "arm64", "android-cts-8.1_r25-linux_x86-arm.zip", "966c647c4a78bcaef06cc02cef0f8c275db24f6851b87a73385704fd049d7181"),
     ("28", "x86-64", "android-cts-9.0_r20-linux_x86-x86.zip", "9ed5718853cc1503b26cc77259c27ee0c58d2aa1422cc6321d2bd48fcbcab82a"),
     ("28", "arm64", "android-cts-9.0_r20-linux_x86-arm.zip", "061a3db11d73d839469fb0caa1733dbff44b9aa9cb8c4315109006f8086cef65"),

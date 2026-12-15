@@ -35,8 +35,8 @@ bazel run //utils:create_hermetic_packages -- msvc --update-bzl
 
 *   `--upload`: Upload the resulting zip file to GCS.
 *   `--update-bzl`: Automatically update `extensions/toolchain.bzl` with the new URL and SHA256 hash. This **implies** `--upload`.
-    *   `msvc` updates the `vctools_hermetic` target.
-    *   `sdk` updates the `windows_sdk_hermetic` target.
+    *   `msvc` updates the `vctools` target.
+    *   `sdk` updates the `windows_sdk` target.
 *   `--gcs-bucket <url>`: Specify a custom GCS bucket (default: `gs://emu-next-bazel/hermetic-msvc`). Can also be set via the `AEMU_BUILD_GCS_BUCKET` environment variable.
 *   `-o, --output-dir <dir>`: Directory to save the zip file (default: current directory).
 *   `-v, --verbose`: Enable verbose logging.

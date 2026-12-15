@@ -1,14 +1,7 @@
 load("@apple_support//xcode:xcode_config.bzl", "xcode_config")
 load("@apple_support//xcode:xcode_version.bzl", "xcode_version")
-load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 
 package(default_visibility = ["//visibility:public"])
-
-bool_flag(
-    name = "hermetic_xcode",
-    build_setting_default = False,
-    scope = "universal",
-)
 
 xcode_version(
     name = "version16_2_0_16C5032a",
