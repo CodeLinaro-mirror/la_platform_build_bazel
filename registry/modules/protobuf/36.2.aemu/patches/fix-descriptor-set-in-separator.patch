@@ -1,0 +1,56 @@
+--- a/protobuf.bzl
++++ b/protobuf.bzl
+@@ -310,13 +310,16 @@
+ 
+     args.add("--java_out", java_out)
+ 
++    protoc = _protoc_files_to_run(ctx)
++    path_separator = ";" if protoc.executable.extension == "exe" else ":"
++
+     descriptors = depset(
+         transitive = [dep.transitive_descriptor_sets for dep in deps],
+     )
+     args.add_joined(
+         "--descriptor_set_in",
+         descriptors,
+-        join_with = ctx.configuration.host_path_separator,
++        join_with = path_separator,
+     )
+ 
+     for dep in deps:
+@@ -328,7 +331,7 @@
+             args.add_all([src.path[offset:] for src in dep.direct_sources])
+ 
+     ctx.actions.run(
+-        executable = _protoc_files_to_run(ctx),
++        executable = protoc,
+         inputs = descriptors,
+         outputs = [srcjar],
+         arguments = [args],
+@@ -370,13 +373,16 @@
+ 
+     args.add("--kotlin_out", out)
+ 
++    protoc = _protoc_files_to_run(ctx)
++    path_separator = ";" if protoc.executable.extension == "exe" else ":"
++
+     descriptors = depset(
+         transitive = [dep.transitive_descriptor_sets for dep in deps],
+     )
+     args.add_joined(
+         "--descriptor_set_in",
+         descriptors,
+-        join_with = ctx.configuration.host_path_separator,
++        join_with = path_separator,
+     )
+ 
+     for dep in deps:
+@@ -388,7 +394,7 @@
+             args.add_all([src.path[offset:] for src in dep.direct_sources])
+ 
+     ctx.actions.run(
+-        executable = _protoc_files_to_run(ctx),
++        executable = protoc,
+         inputs = descriptors,
+         outputs = [srcjar],
+         arguments = [args],

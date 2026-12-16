@@ -1,0 +1,24 @@
+--- a/java_grpc_library.bzl
++++ b/java_grpc_library.bzl
+@@ -91,16 +91,19 @@
+ 
+     srcjar = ctx.actions.declare_file("%s-proto-gensrc.jar" % ctx.label.name)
+ 
++    protoc = toolchain.protoc[DefaultInfo].files_to_run
++    path_separator = ";" if protoc.executable.extension == "exe" else ":"
++
+     args = ctx.actions.args()
+     args.add(toolchain.plugin[DefaultInfo].files_to_run.executable, format = "--plugin=protoc-gen-rpc-plugin=%s")
+     args.add("--rpc-plugin_out={0}:{1}".format(toolchain.plugin_arg, srcjar.path))
+-    args.add_joined("--descriptor_set_in", descriptor_set_in, join_with = ctx.configuration.host_path_separator)
++    args.add_joined("--descriptor_set_in", descriptor_set_in, join_with = path_separator)
+     args.add_all(srcs, map_each = _path_ignoring_repository)
+ 
+     ctx.actions.run(
+         inputs = depset(srcs, transitive = [descriptor_set_in, toolchain.plugin[DefaultInfo].files]),
+         outputs = [srcjar],
+-        executable = toolchain.protoc[DefaultInfo].files_to_run,
++        executable = protoc,
+         arguments = [args],
+         use_default_shell_env = True,
+         toolchain = None,
