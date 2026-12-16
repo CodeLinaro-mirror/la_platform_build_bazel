@@ -1,0 +1,17 @@
+# Allows Apple Silicon hosts (with Rosetta 2) to execute mac-x86_64 tests.
+# Registered only on demand via --extra_toolchains so baremetal and default
+# builds keep strict target-to-exec architecture matching.
+toolchain(
+    name = "mac_arm64_rosetta_test_toolchain",
+    exec_compatible_with = [
+        "@platforms//os:macos",
+        "@platforms//cpu:aarch64",
+    ],
+    target_compatible_with = [
+        "@platforms//os:macos",
+        "@platforms//cpu:x86_64",
+    ],
+    toolchain = "@bazel_tools//tools/test:empty_toolchain",
+    toolchain_type = "@bazel_tools//tools/test:default_test_toolchain_type",
+    visibility = ["//visibility:public"],
+)
