@@ -1,0 +1,622 @@
+diff --git a/tools/android/BUILD b/tools/android/BUILD
+--- a/tools/android/BUILD
++++ b/tools/android/BUILD
+@@ -83,9 +83,10 @@
+         "@rules_android_maven//:com_android_tools_desugar_jdk_libs_configuration_nio",
+     ],
+     outs = ["full_desugar_jdk_libs_config.json"],
+-    cmd = "unzip -q -c " +
++    cmd = "$(location :unzip) -p " +
+           "$(location @rules_android_maven//:com_android_tools_desugar_jdk_libs_configuration_nio) " +
+           "META-INF/desugar/d8/desugar.json > $@",
++    tools = [":unzip"],
+     visibility = ["//visibility:public"],
+ )
+ 
+@@ -95,9 +96,10 @@
+         "@rules_android_maven//:com_android_tools_desugar_jdk_libs_configuration_minimal",
+     ],
+     outs = ["minimal_desugar_jdk_libs_config.json"],
+-    cmd = "unzip -q -c " +
++    cmd = "$(location :unzip) -p " +
+           "$(location @rules_android_maven//:com_android_tools_desugar_jdk_libs_configuration_minimal) " +
+           "META-INF/desugar/d8/desugar.json > $@",
++    tools = [":unzip"],
+ )
+ 
+ genrule(
+@@ -177,9 +179,10 @@
+     tools = ["//src/tools/java/com/google/devtools/build/android/r8:core_library_desugar"],
+ )
+ 
+-sh_binary(
++py_binary(
+     name = "build_java8_legacy_dex",
+-    srcs = ["build_java8_legacy_dex.sh"],
++    srcs = ["build_java8_legacy_dex.py"],
++    main = "build_java8_legacy_dex.py",
+     data = [
+         "build_java8_legacy_dex_params",
+         ":d8",
+@@ -187,9 +190,8 @@
+         ":minify_desugar_jdk_libs.pgcfg",
+         ":r8",
+         ":tracereferences",
+-        ":zip",
+-        "@rules_shell//shell/runfiles",
+-    ],
++    ],
++    deps = ["@rules_python//python/runfiles"],
+     visibility = ["//visibility:public"],
+ )
+ 
+@@ -215,15 +217,16 @@
+     visibility = ["//visibility:public"],
+ )
+ 
+-sh_binary(
++py_binary(
+     name = "desugar_java8",
+-    srcs = [":d8_desugar.sh"],
++    srcs = ["d8_desugar.py"],
++    main = "d8_desugar.py",
+     data = [
+         ":d8_desugar_params",
+         ":full_desugar_jdk_libs_config_json",
+         "//src/tools/java/com/google/devtools/build/android/r8:desugar",
+-        "@rules_shell//shell/runfiles",
+-    ],
++    ],
++    deps = ["@rules_python//python/runfiles"],
+     visibility = ["//visibility:public"],
+ )
+ 
+diff --git a/tools/android/d8_desugar.py b/tools/android/d8_desugar.py
+new file mode 100644
+--- /dev/null
++++ b/tools/android/d8_desugar.py
+@@ -0,0 +1,127 @@
++"""Cross-platform wrapper around the D8 desugar binary."""
++
++import os
++import subprocess
++import sys
++import tempfile
++
++from python.runfiles import runfiles
++
++
++def _rlocation(rf, rel_path):
++    candidates = []
++    if rf is not None:
++        try:
++            current_repo = rf.CurrentRepository()
++        except ValueError:
++            current_repo = None
++        for repo in (current_repo, "rules_android+", "rules_android"):
++            if repo is None:
++                continue
++            p = rf.Rlocation("rules_android/" + rel_path, repo)
++            if p:
++                candidates.append(p)
++        for direct in ("rules_android+/" + rel_path, "rules_android/" + rel_path):
++            p = rf.Rlocation(direct, "")
++            if p:
++                candidates.append(p)
++    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
++    candidates.append(os.path.join(repo_root, rel_path))
++    for p in candidates:
++        if os.path.exists(p):
++            return p
++    raise RuntimeError("Could not locate runfile: %s (tried: %s)" % (rel_path, candidates))
++
++
++def _rlocation_exe(rf, rel_path):
++    if os.name == "nt":
++        try:
++            return _rlocation(rf, rel_path + ".exe")
++        except RuntimeError:
++            pass
++    return _rlocation(rf, rel_path)
++
++
++def _quote_param(value):
++    """Single-quote an argument for CompatShellQuotedParamsFilePreProcessor."""
++    return "'" + value.replace("'", "'\\''") + "'"
++
++
++def _has_desugared_lib_config(args):
++    return any(
++        a == "--desugared_lib_config" or a.startswith("--desugared_lib_config=")
++        for a in args
++    )
++
++
++def _params_content_has_desugared_lib_config(content):
++    tokens = []
++    cur = []
++    quoted = False
++    i = 0
++    n = len(content)
++    while i < n:
++        ch = content[i]
++        if quoted:
++            if ch == "'":
++                if content[i : i + 4] == "'\\''":
++                    cur.append("'")
++                    i += 4
++                    continue
++                quoted = False
++            else:
++                cur.append(ch)
++        else:
++            if ch == "'":
++                quoted = True
++            elif ch.isspace():
++                if cur:
++                    tokens.append("".join(cur))
++                    cur = []
++            else:
++                cur.append(ch)
++        i += 1
++    if cur:
++        tokens.append("".join(cur))
++    return _has_desugared_lib_config(tokens)
++
++
++def main(argv):
++    rf = runfiles.Create()
++    env = os.environ.copy()
++    if rf is not None:
++        env.update(rf.EnvVars())
++
++    params_txt = _rlocation(rf, "tools/android/d8_desugar_params.txt")
++    with open(params_txt, "r", encoding="utf-8") as f:
++        args_from_params = f.read().split()
++
++    desugar_json = _rlocation(rf, "tools/android/full_desugar_jdk_libs_config.json").replace("\\", "/")
++    desugar_config = args_from_params + ["--desugared_lib_config", desugar_json]
++
++    desugar_binary = _rlocation_exe(rf, "src/tools/java/com/google/devtools/build/android/r8/desugar")
++
++    if argv and argv[0].startswith("@"):
++        orig_params_path = argv[0][1:]
++        with open(orig_params_path, "r", encoding="utf-8") as f:
++            content = f.read()
++        with tempfile.TemporaryDirectory() as tmpdir:
++            new_params = os.path.join(tmpdir, "desugar.params")
++            with open(new_params, "w", encoding="utf-8", newline="\n") as out:
++                out.write(content)
++                if content and not content.endswith("\n"):
++                    out.write("\n")
++                if not _params_content_has_desugared_lib_config(content):
++                    for opt in desugar_config:
++                        out.write(_quote_param(opt) + "\n")
++            return subprocess.call([desugar_binary, "@" + new_params], env=env)
++
++    if "--persistent_worker" in argv:
++        return subprocess.call([desugar_binary, "--persistent_worker"], env=env)
++    if _has_desugared_lib_config(argv):
++        return subprocess.call([desugar_binary] + argv, env=env)
++    return subprocess.call([desugar_binary] + argv + desugar_config, env=env)
++
++
++if __name__ == "__main__":
++    sys.exit(main(sys.argv[1:]))
+diff --git a/tools/android/build_java8_legacy_dex.py b/tools/android/build_java8_legacy_dex.py
+new file mode 100644
+--- /dev/null
++++ b/tools/android/build_java8_legacy_dex.py
+@@ -0,0 +1,168 @@
++"""Cross-platform wrapper to dex and optionally minify Java 8 legacy libs."""
++
++import os
++import subprocess
++import sys
++import tempfile
++import zipfile
++
++from python.runfiles import runfiles
++
++
++def _rlocation(rf, rel_path):
++    candidates = []
++    if rf is not None:
++        try:
++            current_repo = rf.CurrentRepository()
++        except ValueError:
++            current_repo = None
++        for repo in (current_repo, "rules_android+", "rules_android"):
++            if repo is None:
++                continue
++            p = rf.Rlocation("rules_android/" + rel_path, repo)
++            if p:
++                candidates.append(p)
++        for direct in ("rules_android+/" + rel_path, "rules_android/" + rel_path):
++            p = rf.Rlocation(direct, "")
++            if p:
++                candidates.append(p)
++    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
++    candidates.append(os.path.join(repo_root, rel_path))
++    for p in candidates:
++        if os.path.exists(p):
++            return p
++    raise RuntimeError("Could not locate runfile: %s (tried: %s)" % (rel_path, candidates))
++
++
++def _rlocation_exe(rf, rel_path):
++    if os.name == "nt":
++        try:
++            return _rlocation(rf, rel_path + ".exe")
++        except RuntimeError:
++            pass
++    return _rlocation(rf, rel_path)
++
++
++def _parse_args(argv):
++    opts = {
++        "rules": "",
++        "binary": "",
++        "output": "",
++        "output_map": "",
++        "android_jar": "",
++        "min_api": "",
++    }
++    flag_map = {
++        "--rules": "rules",
++        "--binary": "binary",
++        "--output": "output",
++        "--output_map": "output_map",
++        "--android_jar": "android_jar",
++        "--min-api": "min_api",
++    }
++    i = 0
++    while i < len(argv):
++        arg = argv[i]
++        if arg in flag_map:
++            opts[flag_map[arg]] = argv[i + 1]
++            i += 2
++            continue
++        matched = False
++        for flag, key in flag_map.items():
++            if arg.startswith(flag + "="):
++                opts[key] = arg[len(flag) + 1 :]
++                matched = True
++                break
++        if not matched:
++            sys.stderr.write("Unknown flag: %s\n" % arg)
++            sys.exit(1)
++        i += 1
++    return opts
++
++
++def main(argv):
++    rf = runfiles.Create()
++    env = os.environ.copy()
++    if rf is not None:
++        env.update(rf.EnvVars())
++
++    params_txt = _rlocation(rf, "tools/android/build_java8_legacy_dex_params.txt")
++    with open(params_txt, "r", encoding="utf-8") as f:
++        args_from_params = f.read().split()
++
++    opts = _parse_args(args_from_params + argv)
++    todex = _rlocation(rf, "tools/android/desugared_jdk_libs.jar")
++
++    if opts["binary"]:
++        with tempfile.TemporaryDirectory() as tmpdir:
++            rules = opts["rules"] or os.path.join(tmpdir, "rules.pgcfg")
++            tracerefs = _rlocation_exe(rf, "tools/android/tracereferences")
++            rc = subprocess.call(
++                [
++                    tracerefs,
++                    "--map-diagnostics:MissingDefinitionsDiagnostic",
++                    "error",
++                    "warning",
++                    "--keep-rules",
++                    "--lib",
++                    opts["android_jar"],
++                    "--source",
++                    opts["binary"],
++                    "--target",
++                    todex,
++                    "--output",
++                    rules,
++                ],
++                env=env,
++            )
++            if rc != 0:
++                return rc
++
++            if not os.path.exists(rules) or os.path.getsize(rules) == 0:
++                with zipfile.ZipFile(opts["output"], "w"):
++                    pass
++                if opts["output_map"]:
++                    with open(opts["output_map"], "w", encoding="utf-8") as mf:
++                        mf.write("# No desugared library mapping\n")
++                return 0
++
++            r8 = _rlocation_exe(rf, "tools/android/r8")
++            pgcfg = _rlocation(rf, "tools/android/minify_desugar_jdk_libs.pgcfg")
++            cmd = [
++                r8,
++                "--min-api",
++                opts["min_api"],
++                "--no-desugaring",
++                "--lib",
++                opts["android_jar"],
++                "--pg-conf",
++                pgcfg,
++                "--pg-conf",
++                rules,
++                "--output",
++                opts["output"],
++            ]
++            if opts["output_map"]:
++                cmd.extend(["--pg-map-output", opts["output_map"]])
++            cmd.append(todex)
++            return subprocess.call(cmd, env=env)
++
++    d8 = _rlocation_exe(rf, "tools/android/d8")
++    return subprocess.call(
++        [
++            d8,
++            "--min-api",
++            opts["min_api"],
++            "--no-desugaring",
++            "--lib",
++            opts["android_jar"],
++            "--output",
++            opts["output"],
++            todex,
++        ],
++        env=env,
++    )
++
++
++if __name__ == "__main__":
++    sys.exit(main(sys.argv[1:]))
+diff --git a/tools/android/xslt/BUILD b/tools/android/xslt/BUILD
+--- a/tools/android/xslt/BUILD
++++ b/tools/android/xslt/BUILD
+@@ -1,9 +1,9 @@
+-load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
++load("@rules_python//python:defs.bzl", "py_binary")
+ 
+ exports_files(["add_g3itr.xslt"])
+ 
+-sh_binary(
++py_binary(
+     name = "xslt",
+-    srcs = ["xslt.sh"],
++    srcs = ["xslt.py"],
+     visibility = ["//visibility:public"],
+ )
+diff --git a/tools/android/xslt/xslt.py b/tools/android/xslt/xslt.py
+new file mode 100644
+--- /dev/null
++++ b/tools/android/xslt/xslt.py
+@@ -0,0 +1,13 @@
++"""No-op XSLT tool matching xslt.sh."""
++
++import shutil
++import sys
++
++
++def main(argv):
++    shutil.copyfile(argv[6], argv[4])
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main(sys.argv))
+diff --git a/toolchains/android/BUILD b/toolchains/android/BUILD
+--- a/toolchains/android/BUILD
++++ b/toolchains/android/BUILD
+@@ -2,6 +2,7 @@
+ #   Defines the Android toolchain.
+ 
+ load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
++load("@rules_python//python:defs.bzl", "py_binary")
+ load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+ load(":toolchain.bzl", "android_toolchain")
+ 
+@@ -35,24 +36,14 @@
+     srcs = glob(["*.bzl"]),
+ )
+ 
+-genrule(
+-    name = "gen_unzip",
+-    outs = ["unzip.sh"],
+-    cmd = """cat > $@ <<EOF
+-unzip \\$$@
+-EOF
+-""",
+-    executable = True,
+-)
+-
+ sh_binary(
+     name = "zip",
+     srcs = [":zip.sh"],
+     visibility = ["//visibility:public"],
+ )
+ 
+-sh_binary(
++py_binary(
+     name = "unzip",
+-    srcs = [":unzip.sh"],
++    srcs = ["unzip.py"],
+     visibility = ["//visibility:public"],
+ )
+diff --git a/toolchains/android/unzip.py b/toolchains/android/unzip.py
+new file mode 100644
+--- /dev/null
++++ b/toolchains/android/unzip.py
+@@ -0,0 +1,155 @@
++"""Cross-platform unzip CLI implemented with Python's stdlib zipfile."""
++
++import fnmatch
++import ntpath
++import os
++import stat
++import sys
++import zipfile
++
++
++def _is_dir_entry(info):
++    return info.is_dir() or info.filename.endswith(("\\", "/"))
++
++
++def _safe_extract_path(dest_real, filename, junk_paths, is_dir):
++    if "\x00" in filename:
++        raise ValueError("refusing to extract unsafe archive entry: %r" % (filename,))
++    normalized = filename.replace("\\", "/")
++    drive, _ = ntpath.splitdrive(normalized)
++    if drive or normalized.startswith("/"):
++        raise ValueError("refusing to extract unsafe archive entry: %r" % (filename,))
++    parts = [p for p in normalized.split("/") if p not in ("", ".")]
++    if any(p == ".." for p in parts):
++        raise ValueError("refusing to extract unsafe archive entry: %r" % (filename,))
++    if not parts:
++        return None
++    if junk_paths:
++        rel_name = parts[-1]
++        part_drive, _ = ntpath.splitdrive(rel_name)
++        if part_drive or os.path.isabs(rel_name) or rel_name in (".", ".."):
++            raise ValueError("refusing to extract unsafe archive entry: %r" % (filename,))
++        parts = [rel_name]
++    target_real = os.path.realpath(os.path.join(dest_real, *parts))
++    try:
++        common = os.path.commonpath([dest_real, target_real])
++    except ValueError as exc:
++        raise ValueError(
++            "refusing to extract archive entry outside destination: %r" % (filename,)
++        ) from exc
++    if common != dest_real or (not is_dir and target_real == dest_real):
++        raise ValueError(
++            "refusing to extract archive entry outside destination: %r" % (filename,)
++        )
++    return target_real
++
++
++def main(argv):
++    list_only = False
++    to_stdout = False
++    junk_paths = False
++    never_overwrite = False
++    dest_dir = "."
++    positional = []
++
++    i = 0
++    while i < len(argv):
++        arg = argv[i]
++        if arg == "-d":
++            i += 1
++            dest_dir = argv[i]
++        elif arg.startswith("-d") and len(arg) > 2:
++            dest_dir = arg[2:]
++        elif arg.startswith("-") and arg != "-":
++            for ch in arg[1:]:
++                if ch == "l":
++                    list_only = True
++                elif ch in ("p", "c"):
++                    to_stdout = True
++                elif ch == "j":
++                    junk_paths = True
++                elif ch == "n":
++                    never_overwrite = True
++                elif ch == "o":
++                    never_overwrite = False
++                elif ch == "q":
++                    pass
++                else:
++                    sys.stderr.write("Unsupported unzip option: -%s\n" % ch)
++                    return 1
++        else:
++            positional.append(arg)
++        i += 1
++
++    if not positional:
++        sys.stderr.write("Usage: unzip [-lqojp] ARCHIVE [FILES...] [-d DIR]\n")
++        return 1
++
++    archive = positional[0]
++    patterns = positional[1:]
++
++    with zipfile.ZipFile(archive, "r") as zf:
++        infos = zf.infolist()
++        if patterns:
++            matched = [
++                info
++                for info in infos
++                if any(
++                    info.filename == p or fnmatch.fnmatchcase(info.filename, p)
++                    for p in patterns
++                )
++            ]
++        else:
++            matched = infos
++
++        if patterns and not matched:
++            sys.stderr.write("unzip: filename not matched: %s\n" % ", ".join(patterns))
++            return 11
++
++        if list_only:
++            for info in matched:
++                sys.stdout.write("%9d  %s\n" % (info.file_size, info.filename))
++            return 0
++
++        if to_stdout:
++            for info in matched:
++                if not _is_dir_entry(info):
++                    sys.stdout.buffer.write(zf.read(info))
++            return 0
++
++        os.makedirs(dest_dir, exist_ok=True)
++        dest_real = os.path.realpath(dest_dir)
++        for info in matched:
++            is_dir = _is_dir_entry(info)
++            if junk_paths and is_dir:
++                continue
++            try:
++                target_path = _safe_extract_path(
++                    dest_real, info.filename, junk_paths, is_dir
++                )
++            except ValueError as exc:
++                sys.stderr.write("unzip: %s\n" % exc)
++                return 1
++            if not target_path:
++                continue
++            if is_dir:
++                os.makedirs(target_path, exist_ok=True)
++                continue
++            if never_overwrite and os.path.exists(target_path):
++                continue
++            parent = os.path.dirname(target_path)
++            if parent:
++                os.makedirs(parent, exist_ok=True)
++            with zf.open(info, "r") as src, open(target_path, "wb") as dst:
++                dst.write(src.read())
++            unix_mode = (info.external_attr >> 16) & 0o777
++            if unix_mode:
++                try:
++                    os.chmod(target_path, unix_mode | stat.S_IWUSR | stat.S_IRUSR)
++                except OSError:
++                    pass
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main(sys.argv[1:]))
+diff --git a/tools/jdk/system.bzl b/tools/jdk/system.bzl
+--- a/tools/jdk/system.bzl
++++ b/tools/jdk/system.bzl
+@@ -100,7 +100,7 @@
+             ],
+             transitive = [java_runtime.files],
+         ),
+-        tools = [ctx.executable._unzip],
++        tools = [ctx.attr._unzip[DefaultInfo].files_to_run],
+         outputs = [system],
+         arguments = [args],
+         executable = ctx.executable.create_system,

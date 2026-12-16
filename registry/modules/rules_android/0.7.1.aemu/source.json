@@ -6,6 +6,7 @@
     "patches": {
         "support-multiple-os-paths.patch": "sha256-UQtXwiky+ZuI9jvcsHl5GVsgD7FdBu9xDwfW/bK162E=",
         "fix-javalite-aspect-propagation.patch": "sha256-q1Nkrhw3ja7Bz19sw56u/iNU5zZhqyN+AuaVEh91djQ=",
-        "cross-os-android-sdk.patch": "sha256-ynDAPyCFuXWwMElzsf1zLozZZDn+mGi2jiIO+1ydUzE="
+        "cross-os-android-sdk.patch": "sha256-ynDAPyCFuXWwMElzsf1zLozZZDn+mGi2jiIO+1ydUzE=",
+        "windows-tools-compatibility.patch": "sha256-sHOoatKxVDbeKiryk3enpC2Jlvx46Z6hBVOv3CEejvU="
     }
 }
