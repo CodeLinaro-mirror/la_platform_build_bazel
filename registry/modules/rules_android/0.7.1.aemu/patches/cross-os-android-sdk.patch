@@ -1,0 +1,363 @@
+diff --git a/rules/android_sdk_repository/rule.bzl b/rules/android_sdk_repository/rule.bzl
+--- a/rules/android_sdk_repository/rule.bzl
++++ b/rules/android_sdk_repository/rule.bzl
+@@ -115,6 +115,22 @@
+         dest = dir_to_link
+         repo_ctx.symlink(source, dest)
+ 
++    # Also symlink per-OS build-tools and platform-tools when multiple OS paths
++    # are configured so cross-OS execution platforms (e.g., Linux host -> Windows
++    # RBE) can select the matching native SDK binaries.
++    available_os = []
++    for os_key in ["linux", "macos", "windows"]:
++        raw_os_path = repo_ctx.attr.paths.get(os_key)
++        if not raw_os_path:
++            continue
++        os_path = raw_os_path
++        if os_path.startswith("$WORKSPACE_ROOT"):
++            os_path = str(repo_ctx.workspace_root) + os_path.removeprefix("$WORKSPACE_ROOT")
++        if repo_ctx.path(os_path).exists:
++            available_os.append(os_key)
++            for os_dir in [_BUILD_TOOLS_DIR, "platform-tools"]:
++                repo_ctx.symlink("%s/%s" % (os_path, os_dir), "_os_%s/%s" % (os_key, os_dir))
++
+     # Read list of supported SDK levels
+     api_levels = _read_api_levels(repo_ctx, android_sdk_path)
+     if len(api_levels) == 0:
+@@ -163,6 +179,7 @@
+             "__api_levels__": ",".join([str(level) for level in api_levels]),
+             "__default_api_level__": str(default_api_level),
+             "__system_image_dirs__": "\n".join(["'%s'," % d for d in system_images]),
++            "__available_os__": ", ".join(['"%s"' % o for o in available_os]),
+             # TODO(katre): implement these.
+             #"__exported_files__": "",
+         },
+diff --git a/rules/android_sdk_repository/template.bzl b/rules/android_sdk_repository/template.bzl
+--- a/rules/android_sdk_repository/template.bzl
++++ b/rules/android_sdk_repository/template.bzl
+@@ -78,11 +78,12 @@
+     build_tools_directory = "__build_tools_directory__",
+     api_levels = [__api_levels__],
+     default_api_level = __default_api_level__,
++    available_os = [__available_os__],
+ )
+ 
+ alias(
+     name = "adb",
+-    actual = "platform-tools/adb",
++    actual = ":adb_tool",
+ )
+ 
+ alias(
+diff --git a/rules/android_sdk_repository/helper.bzl b/rules/android_sdk_repository/helper.bzl
+--- a/rules/android_sdk_repository/helper.bzl
++++ b/rules/android_sdk_repository/helper.bzl
+@@ -54,12 +54,12 @@
+ 
+     These represent the matching --host_cpu values.
+     """
+-    name = "windows"
+-    if not native.existing_rule(name):
+-        native.config_setting(
+-            name = name,
+-            constraint_values = ["@platforms//os:windows"],
+-        )
++    for os_name in ["windows", "linux", "macos"]:
++        if not native.existing_rule(os_name):
++            native.config_setting(
++                name = os_name,
++                constraint_values = ["@platforms//os:" + os_name],
++            )
+ 
+     native.config_setting(
+         name = "d8_standalone_dexer",
+@@ -86,7 +86,8 @@
+         build_tools_version,
+         build_tools_directory,
+         api_levels,
+-        default_api_level):
++        default_api_level,
++        available_os = []):
+     """Generate android_sdk rules for the API levels in the Android SDK.
+ 
+     Args:
+@@ -109,33 +110,48 @@
+         visibility = ["//visibility:public"],
+     )
+ 
++    win_prefix = "_os_windows/" if "windows" in available_os else ""
++    linux_prefix = "_os_linux/" if "linux" in available_os else ""
++    macos_prefix = "_os_macos/" if "macos" in available_os else ""
++
+     windows_only_files = [
+-        "build-tools/%s/aapt.exe" % build_tools_directory,
+-        "build-tools/%s/aidl.exe" % build_tools_directory,
+-        "build-tools/%s/zipalign.exe" % build_tools_directory,
+-        "platform-tools/adb.exe",
++        "%sbuild-tools/%s/aapt.exe" % (win_prefix, build_tools_directory),
++        "%sbuild-tools/%s/aidl.exe" % (win_prefix, build_tools_directory),
++        "%sbuild-tools/%s/zipalign.exe" % (win_prefix, build_tools_directory),
++        "%splatform-tools/adb.exe" % win_prefix,
+     ] + native.glob(
+         [
+-            "build-tools/%s/aapt2.exe" % build_tools_directory,
+-            "build-tools/%s/dexdump.exe" % build_tools_directory,
++            "%sbuild-tools/%s/aapt2.exe" % (win_prefix, build_tools_directory),
++            "%sbuild-tools/%s/dexdump.exe" % (win_prefix, build_tools_directory),
+         ],
+         allow_empty = True,
+     )
+ 
+-    linux_only_files = [
+-        "build-tools/%s/aapt" % build_tools_directory,
+-        "build-tools/%s/aidl" % build_tools_directory,
+-        "build-tools/%s/zipalign" % build_tools_directory,
+-        "platform-tools/adb",
+-    ] + native.glob(
+-        [
+-            "extras",
+-            "build-tools/%s/aapt2" % build_tools_directory,
+-            "build-tools/%s/dexdump" % build_tools_directory,
+-        ],
+-        allow_empty = True,
+-        exclude_directories = 0,
+-    )
++    def _unix_only_files(prefix):
++        return [
++            "%sbuild-tools/%s/aapt" % (prefix, build_tools_directory),
++            "%sbuild-tools/%s/aidl" % (prefix, build_tools_directory),
++            "%sbuild-tools/%s/zipalign" % (prefix, build_tools_directory),
++            "%splatform-tools/adb" % prefix,
++        ] + native.glob(
++            [
++                "extras",
++                "%sbuild-tools/%s/aapt2" % (prefix, build_tools_directory),
++                "%sbuild-tools/%s/dexdump" % (prefix, build_tools_directory),
++            ],
++            allow_empty = True,
++            exclude_directories = 0,
++        )
++
++    win_libs = ":build_tools_libs_windows" if "windows" in available_os else ":build_tools_libs"
++    os_files = {
++        ":windows": [win_libs] + windows_only_files,
++        "//conditions:default": [":build_tools_libs"] + _unix_only_files(""),
++    }
++    if "linux" in available_os:
++        os_files[":linux"] = [":build_tools_libs_linux"] + _unix_only_files(linux_prefix)
++    if "macos" in available_os:
++        os_files[":macos"] = [":build_tools_libs_macos"] + _unix_only_files(macos_prefix)
+ 
+     # This filegroup is used to pass the minimal contents of the SDK to the
+     # Android integration tests. Note that in order to work on Windows, we cannot
+@@ -152,16 +168,18 @@
+                [
+                    "build-tools/%s/lib/apksigner.jar" % build_tools_directory,
+                    "build-tools/%s/lib/d8.jar" % build_tools_directory,
+-                   ":build_tools_libs",
+                ] + [
+             "platforms/android-%d/%s" % (api_level, filename)
+             for api_level in api_levels
+             for filename in ["android.jar", "core-for-system-modules.jar", "framework.aidl"]
+-        ] + select({
+-            ":windows": windows_only_files,
+-            "//conditions:default": linux_only_files,
+-        }),
+-    )
++        ] + select(os_files),
++    )
++
++    host_os = ""
++    for os_key in ["linux", "macos", "windows"]:
++        for constraint in HOST_CONSTRAINTS:
++            if str(constraint).endswith("//os:" + os_key):
++                host_os = os_key
+ 
+     for api_level in api_levels:
+         if api_level >= 23:
+@@ -202,22 +220,10 @@
+ 
+         android_sdk(
+             name = "sdk-%d" % api_level,
+-            aapt = select({
+-                ":windows": "build-tools/%s/aapt.exe" % build_tools_directory,
+-                "//conditions:default": ":aapt_binary",
+-            }),
+-            aapt2 = select({
+-                ":windows": "build-tools/%s/aapt2.exe" % build_tools_directory,
+-                "//conditions:default": ":aapt2_binary",
+-            }),
+-            adb = select({
+-                ":windows": "platform-tools/adb.exe",
+-                "//conditions:default": "platform-tools/adb",
+-            }),
+-            aidl = select({
+-                ":windows": "build-tools/%s/aidl.exe" % build_tools_directory,
+-                "//conditions:default": ":aidl_binary",
+-            }),
++            aapt = ":aapt_tool",
++            aapt2 = ":aapt2",
++            adb = ":adb_tool",
++            aidl = ":aidl_tool",
+             android_jar = "platforms/android-%d/android.jar" % api_level,
+             apksigner = ":apksigner",
+             build_tools_version = build_tools_version,
+@@ -236,21 +242,35 @@
+             }),
+             # See https://github.com/bazelbuild/bazel/issues/8757
+             tags = ["__ANDROID_RULES_MIGRATION__"],
+-            zipalign = select({
+-                ":windows": "build-tools/%s/zipalign.exe" % build_tools_directory,
+-                "//conditions:default": ":zipalign_binary",
+-            }),
+-        )
+-
+-        native.toolchain(
+-            name = "sdk-%d-toolchain" % api_level,
+-            exec_compatible_with = HOST_CONSTRAINTS,
+-            toolchain = ":sdk-%d" % api_level,
+-            toolchain_type = ":sdk_toolchain_type",
+-            target_settings = [
+-                ":api_%d_enabled" % api_level,
+-            ],
+-        )
++            zipalign = ":zipalign_tool",
++        )
++
++        for os_key in available_os:
++            native.toolchain(
++                name = "sdk-%d-toolchain-%s" % (api_level, os_key),
++                exec_compatible_with = ["@platforms//os:" + os_key],
++                toolchain = ":sdk-%d" % api_level,
++                toolchain_type = ":sdk_toolchain_type",
++                target_settings = [
++                    ":api_%d_enabled" % api_level,
++                ],
++            )
++
++        if host_os and host_os in available_os:
++            native.alias(
++                name = "sdk-%d-toolchain" % api_level,
++                actual = ":sdk-%d-toolchain-%s" % (api_level, host_os),
++            )
++        else:
++            native.toolchain(
++                name = "sdk-%d-toolchain" % api_level,
++                exec_compatible_with = HOST_CONSTRAINTS,
++                toolchain = ":sdk-%d" % api_level,
++                toolchain_type = ":sdk_toolchain_type",
++                target_settings = [
++                    ":api_%d_enabled" % api_level,
++                ],
++            )
+ 
+     create_dummy_sdk_toolchain()
+ 
+@@ -343,13 +363,91 @@
+             ],
+         )
+ 
++    for os_key, os_prefix in [("linux", linux_prefix), ("macos", macos_prefix), ("windows", win_prefix)]:
++        if os_key not in available_os:
++            continue
++        native.filegroup(
++            name = "build_tools_libs_" + os_key,
++            srcs = native.glob([
++                "%sbuild-tools/%s/lib/**" % (os_prefix, build_tools_directory),
++                "%sbuild-tools/%s/lib64/**" % (os_prefix, build_tools_directory),
++            ], allow_empty = True),
++        )
++
++    for unix_os, os_prefix in [("linux", linux_prefix), ("macos", macos_prefix)]:
++        if unix_os not in available_os:
++            continue
++        for tool in ["aapt", "aapt2", "aidl", "zipalign"]:
++            native.genrule(
++                name = "%s_runner_%s" % (tool, unix_os),
++                srcs = [],
++                outs = ["%s_runner_%s.sh" % (tool, unix_os)],
++                cmd = "\n".join([
++                    "cat > $@ << 'EOF'",
++                    "#!/usr/bin/env bash",
++                    "set -eu",
++                    "SDK=$${0}.runfiles/%s" % name,
++                    "if [[ ! -d $${SDK} ]] ; then",
++                    "  SDK=$$(pwd)/../%s" % name,
++                    "fi",
++                    "tool=$${SDK}/%sbuild-tools/%s/%s" % (os_prefix, build_tools_directory, tool),
++                    "exec env LD_LIBRARY_PATH=$${SDK}/%sbuild-tools/%s/lib64 $$tool $$*" % (os_prefix, build_tools_directory),
++                    "EOF\n",
++                ]),
++            )
++            sh_binary(
++                name = "%s_binary_%s" % (tool, unix_os),
++                srcs = ["%s_runner_%s.sh" % (tool, unix_os)],
++                data = [
++                    ":build_tools_libs_" + unix_os,
++                    "%sbuild-tools/%s/%s" % (os_prefix, build_tools_directory, tool),
++                ],
++            )
++
++    def _tool_select(tool):
++        mapping = {
++            ":windows": "%sbuild-tools/%s/%s.exe" % (win_prefix, build_tools_directory, tool),
++            "//conditions:default": ":%s_binary" % tool,
++        }
++        if "linux" in available_os:
++            mapping[":linux"] = ":%s_binary_linux" % tool
++        if "macos" in available_os:
++            mapping[":macos"] = ":%s_binary_macos" % tool
++        return select(mapping)
++
++    # Exec-configured aliases so select() evaluates against the execution platform.
++    native.alias(
++        name = "aapt_tool",
++        actual = _tool_select("aapt"),
++    )
++
+     # For the default Android toolchain //toolchains/android:android_default
+     native.alias(
+         name = "aapt2",
+-        actual = select({
+-            ":windows": "build-tools/%s/aapt2.exe" % build_tools_directory,
+-            "//conditions:default": ":aapt2_binary",
+-        }),
++        actual = _tool_select("aapt2"),
++    )
++
++    native.alias(
++        name = "aidl_tool",
++        actual = _tool_select("aidl"),
++    )
++
++    native.alias(
++        name = "zipalign_tool",
++        actual = _tool_select("zipalign"),
++    )
++
++    adb_mapping = {
++        ":windows": "%splatform-tools/adb.exe" % win_prefix,
++        "//conditions:default": "platform-tools/adb",
++    }
++    if "linux" in available_os:
++        adb_mapping[":linux"] = "%splatform-tools/adb" % linux_prefix
++    if "macos" in available_os:
++        adb_mapping[":macos"] = "%splatform-tools/adb" % macos_prefix
++    native.alias(
++        name = "adb_tool",
++        actual = select(adb_mapping),
+     )
+ 
+     native.alias(
+diff --git a/toolchains/android/toolchain.bzl b/toolchains/android/toolchain.bzl
+--- a/toolchains/android/toolchain.bzl
++++ b/toolchains/android/toolchain.bzl
+@@ -52,7 +52,7 @@
+     adb = attr.label(
+         allow_files = True,
+         cfg = "exec",
+-        default = "@androidsdk//:platform-tools/adb",
++        default = "@androidsdk//:adb",
+         executable = True,
+     ),
+     add_g3itr_xslt = attr.label(
