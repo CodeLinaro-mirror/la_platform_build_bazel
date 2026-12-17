@@ -34,7 +34,7 @@ bazel_dep(name = "rules_proto", version = "7.1.0")
 
 # Note that the protobuf version must be compatible (the same) as the one used
 # by rules_android (currently used by @goldfish)
-bazel_dep(name = "protobuf", version = "36.2")
+bazel_dep(name = "protobuf", version = "36.2.aemu")
 bazel_dep(name = "with_cfg.bzl", version = "0.14.1")
 
 python = use_extension("@rules_python//python/extensions:python.bzl", "python")

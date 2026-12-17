@@ -94,6 +94,12 @@ common:hermetic --repo_env=CC_ALLOW_HOST_SDK=0
 # Java config
 common --java_language_version=17
 common --java_runtime_version=jdk17
+# Windows has no virtual memory overcommit: without explicit heap bounds,
+# OpenJDK defaults to 1/64 RAM initial (~2 GiB) and 1/4 RAM max (~32 GiB)
+# per JVM on 128 GiB CI hosts, exhausting the Windows commit limit / pagefile
+# (error 1455) when Bazel runs many Java/Kotlin/Android tools concurrently.
+common:windows --host_jvmopt=-Xms128m
+common:windows --host_jvmopt=-Xmx2g
 
 # Configs for local builds with remote cache in read-only.
 # This avoids re-running cached actions.
