@@ -1,0 +1,8 @@
+{
+    "integrity": "sha256-RGDCDPz2i5lKXuIG7RX8Ga0xLxbJYHUYboOw4/SqSKU=",
+    "strip_prefix": "wayland-protocols-1.50",
+    "url": "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.50/downloads/wayland-protocols-1.50.tar.xz",
+    "overlay": {
+        "BUILD.bazel": "sha256-MXcX0jWCNHwRfehkocd7fZk3TlvOKG2X+o15NcmVcWU="
+    }
+}

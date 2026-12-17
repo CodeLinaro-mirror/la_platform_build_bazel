@@ -1,5 +1,8 @@
 {
     "homepage": "",
     "maintainers": [],
-    "versions": ["1.41"]
+    "versions": [
+        "1.41",
+        "1.50"
+    ]
 }
